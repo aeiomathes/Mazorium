@@ -1,0 +1,20 @@
+# Local dev instance: http://localhost:3100
+#   docker compose up -d --build   start (or rebuild after changing package.json)
+#   docker compose logs -f         watch output
+#   docker compose down            stop
+# Source is mounted, so edits show up on browser refresh (nodemon restarts the server for JS changes).
+name: mazorium
+services:
+  mazorium:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "3100:3000"
+    environment:
+      PORT: "3000"
+      NODE_ENV: development
+    volumes:
+      - ./:/app
+      - /app/node_modules
+    restart: unless-stopped

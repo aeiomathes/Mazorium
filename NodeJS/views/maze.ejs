@@ -2,8 +2,8 @@
     <main class="wide">
       <h1>A maze</h1>
       <form method="get" action="/maze">
-        <label>Width <input type="number" name="width" min="1" max="40" value="<%= maze.width %>" /></label>
-        <label>Height <input type="number" name="height" min="1" max="40" value="<%= maze.height %>" /></label>
+        <label>Width <input type="number" name="width" min="1" max="100" value="<%= maze.width %>" /></label>
+        <label>Height <input type="number" name="height" min="1" max="100" value="<%= maze.height %>" /></label>
         <label>Seed (0 for random) <input type="number" name="seed" value="0" /></label>
         <button type="submit">New maze</button>
       </form>
@@ -12,9 +12,14 @@
         <canvas id="maze-canvas" aria-label="Maze. Use the arrow keys to move."></canvas>
         <noscript><pre class="maze"><%= lines.join('\n') %></pre></noscript>
       </div>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button type="button" id="zoom-out" title="Zoom out (-)">&minus;</button>
+        <button type="button" id="zoom-fit" title="Fit whole maze (0)">Fit</button>
+        <button type="button" id="zoom-in" title="Zoom in (+)">+</button>
+      </div>
       <p id="status" class="status" aria-live="polite"></p>
 
-      <p class="hint">Arrow keys or WASD to step &middot; hold Shift to slide to the next junction</p>
+      <p class="hint">Arrow keys or WASD to step &middot; hold Shift to slide to the next junction &middot; +/&minus; or mouse wheel to zoom, 0 to fit</p>
       <p class="info">
         Seed <%= maze.seed %> &middot;
         <%= dfsSteps !== null ? `DFS solution: ${dfsSteps} steps` : 'No DFS solution' %> &middot;

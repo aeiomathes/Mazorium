@@ -4,7 +4,7 @@ const path = require('path');
 const { Maze } = require('./src/maze');
 const { renderAscii } = require('./src/render');
 
-const MAX_UI_SIZE = 40; // the original form capped the UI at 40x40
+const MAX_UI_SIZE = 100; // the original form capped the UI at 40x40; zoom makes bigger mazes usable
 
 function toInt(value, fallback) {
   const n = Number.parseInt(value, 10);

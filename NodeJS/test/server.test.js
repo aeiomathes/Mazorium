@@ -34,10 +34,10 @@ test('GET /maze renders a maze with the requested seed and solution info', async
   assert.equal(data.passages.length, 8 * 6 - 1);
 });
 
-test('GET /maze caps the UI at 40x40 and tolerates junk input', async () => {
+test('GET /maze caps the UI at 100x100 and tolerates junk input', async () => {
   const res = await fetch(base + '/maze?width=999&height=abc&seed=x');
   assert.equal(res.status, 200);
-  assert.match(await res.text(), /name="width" min="1" max="40" value="40"/);
+  assert.match(await res.text(), /name="width" min="1" max="100" value="100"/);
 });
 
 test('GET /api/maze returns the maze as JSON, deterministic per seed', async () => {

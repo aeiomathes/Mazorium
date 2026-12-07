@@ -2,3 +2,5 @@ node_modules
 .git
 test
 Dockerfile
+Dockerfile.dev
+docker-compose.yml

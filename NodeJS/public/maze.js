@@ -18,9 +18,14 @@
   let pos = { x: data.start.x, y: data.start.y };
   let trail = [{ ...pos }]; // the "thread" from the start; backtracking unwinds it
   let anim = null;
-  let cs = 20; // cell size in CSS pixels
+  let baseCs = 20; // cell size when the whole maze fits the viewport (zoom = 1)
+  let cs = 20; // current cell size in CSS pixels (baseCs * zoom)
   let margin = 16;
+  let vw = 0, vh = 0; // viewport (canvas) size in CSS pixels
   let paper = null;
+  let zoom = 1, zoomTarget = 1, zoomMax = 4;
+  let cam = { x: pos.x, y: pos.y }; // camera centre in cell units (smoothly follows the cursor)
+  let ox = 0, oy = 0; // world-to-viewport offset for the current frame
 
   // --- deterministic pseudo-randomness so redraws are stable ---------------
   function hash(a, b, c) {
@@ -34,17 +39,33 @@
   function layout() {
     const availW = Math.min(window.innerWidth - 48, 960);
     const availH = Math.max(window.innerHeight - 280, 240);
-    cs = Math.max(8, Math.floor(Math.min(availW / (width + 1), availH / (height + 1), 44)));
-    margin = Math.round(cs * 0.9);
-    const w = width * cs + margin * 2;
-    const h = height * cs + margin * 2;
+    // At zoom 1 the whole maze (plus margin) exactly fills the viewport.
+    baseCs = Math.min(availW / (width + 1.8), availH / (height + 1.8), 44);
+    vw = Math.round(width * baseCs + baseCs * 0.9 * 2);
+    vh = Math.round(height * baseCs + baseCs * 0.9 * 2);
+    zoomMax = Math.max(2.5, 64 / baseCs);
+    zoomTarget = Math.min(zoomTarget, zoomMax);
+    zoom = Math.min(zoom, zoomMax);
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    canvas.style.width = w + 'px';
-    canvas.style.height = h + 'px';
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
+    canvas.style.width = vw + 'px';
+    canvas.style.height = vh + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paper = makePaper(w, h, dpr);
+    paper = makePaper(vw, vh, dpr);
+  }
+
+  // Derive this frame's scale and camera offset. The world is the maze plus margin at the
+  // current cell size; the viewport is a window onto it, clamped so we never look past the edge.
+  function applyCamera() {
+    cs = baseCs * zoom;
+    margin = cs * 0.9;
+    const worldW = width * cs + margin * 2;
+    const worldH = height * cs + margin * 2;
+    const cx = margin + (cam.x - 0.5) * cs;
+    const cy = margin + (cam.y - 0.5) * cs;
+    ox = worldW <= vw ? (worldW - vw) / 2 : Math.max(0, Math.min(cx - vw / 2, worldW - vw));
+    oy = worldH <= vh ? (worldH - vh) / 2 : Math.max(0, Math.min(cy - vh / 2, worldH - vh));
   }
 
   // --- parchment -------------------------------------------------------------
@@ -123,19 +144,25 @@
     ctx.lineWidth = Math.max(1.6, cs * 0.075);
     ctx.beginPath();
 
+    // Only draw cells in (or just outside) the viewport
+    const x0 = Math.max(1, Math.floor((ox - margin) / cs) - 1);
+    const x1 = Math.min(width, Math.ceil((ox + vw - margin) / cs) + 1);
+    const y0 = Math.max(1, Math.floor((oy - margin) / cs) - 1);
+    const y1 = Math.min(height, Math.ceil((oy + vh - margin) / cs) + 1);
+
     // Outer border, with an entrance gap over the start cell and an exit gap under the end cell
-    for (let x = 1; x <= width; x++) {
+    for (let x = x0; x <= x1; x++) {
       if (x !== data.start.x) wall(x - 1, 0, x, 0);
       if (x !== end.x) wall(x - 1, height, x, height);
     }
-    for (let y = 1; y <= height; y++) {
+    for (let y = y0; y <= y1; y++) {
       wall(0, y - 1, 0, y);
       wall(width, y - 1, width, y);
     }
 
     // Interior walls: wherever there is no passage between neighbours
-    for (let y = 1; y <= height; y++) {
-      for (let x = 1; x <= width; x++) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
         if (x < width && !grid.canMove(x, y, 'right')) wall(x, y - 1, x, y);
         if (y < height && !grid.canMove(x, y, 'down')) wall(x - 1, y, x, y);
       }
@@ -214,12 +241,16 @@
   }
 
   function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(paper, 0, 0, parseFloat(canvas.style.width), parseFloat(canvas.style.height));
+    applyCamera();
+    ctx.clearRect(0, 0, vw, vh);
+    ctx.drawImage(paper, 0, 0, vw, vh); // the sheet stays put; the map moves over it
+    ctx.save();
+    ctx.translate(-ox, -oy);
     drawWalls();
     drawMarks();
     drawThread();
     drawCursor();
+    ctx.restore();
   }
 
   // --- movement ------------------------------------------------------------------
@@ -243,28 +274,64 @@
     if (!path.length) return;
     anim = { from: { ...pos }, path, pushed: 0, t0: performance.now() };
     statusEl.textContent = '';
-    requestAnimationFrame(tick);
+    requestFrame();
   }
 
-  function tick(now) {
+  function advanceAnim(now) {
     const a = anim;
-    const idx = Math.floor((now - a.t0) / STEP_MS);
+    const idx = Math.max(0, Math.floor((now - a.t0) / STEP_MS));
     while (a.pushed < Math.min(idx, a.path.length)) pushTrail(a.path[a.pushed++]);
     if (idx >= a.path.length) {
-      while (a.pushed < a.path.length) pushTrail(a.path[a.pushed++]);
       pos = { ...a.path[a.path.length - 1] };
       anim = null;
-      draw();
       updateStatus();
       return;
     }
     const from = idx === 0 ? a.from : a.path[idx - 1];
     const to = a.path[idx];
-    const f = ease((now - a.t0 - idx * STEP_MS) / STEP_MS);
+    const f = ease(Math.max(0, (now - a.t0 - idx * STEP_MS) / STEP_MS));
     pos = { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f };
-    draw();
-    requestAnimationFrame(tick);
   }
+
+  // Ease the camera and zoom toward their targets. Returns true once both have settled.
+  function smooth(dt) {
+    const kc = 1 - Math.exp(-dt / 110);
+    const kz = 1 - Math.exp(-dt / 90);
+    cam.x += (pos.x - cam.x) * kc;
+    cam.y += (pos.y - cam.y) * kc;
+    zoom += (zoomTarget - zoom) * kz;
+    const camSettled = Math.hypot(pos.x - cam.x, pos.y - cam.y) * cs < 0.3;
+    const zoomSettled = Math.abs(zoomTarget - zoom) < 0.002;
+    if (camSettled) cam = { x: pos.x, y: pos.y };
+    if (zoomSettled) zoom = zoomTarget;
+    return camSettled && zoomSettled;
+  }
+
+  let raf = 0;
+  let lastT = 0;
+  function requestFrame() {
+    if (raf) return;
+    lastT = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+
+  function frame(now) {
+    raf = 0;
+    const dt = Math.min(Math.max(now - lastT, 0), 50);
+    if (anim) advanceAnim(now);
+    const settled = smooth(dt);
+    draw();
+    if (anim || !settled) requestFrame();
+  }
+
+  const ZOOM_STEP = 1.25;
+  function setZoom(z) {
+    zoomTarget = Math.max(1, Math.min(zoomMax, z));
+    requestFrame();
+  }
+  const zoomIn = () => setZoom(zoomTarget * ZOOM_STEP);
+  const zoomOut = () => setZoom(zoomTarget / ZOOM_STEP);
+  const zoomFit = () => setZoom(1);
 
   const KEYS = {
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
@@ -272,10 +339,14 @@
   };
 
   window.addEventListener('keydown', (e) => {
-    const dir = KEYS[e.key] || KEYS[e.key.toLowerCase()];
-    if (!dir || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = document.activeElement && document.activeElement.tagName;
-    if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return; // let the form use arrows
+    if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return; // let the form use the keys
+    if (e.key === '+' || e.key === '=') return void (e.preventDefault(), zoomIn());
+    if (e.key === '-' || e.key === '_') return void (e.preventDefault(), zoomOut());
+    if (e.key === '0') return void (e.preventDefault(), zoomFit());
+    const dir = KEYS[e.key] || KEYS[e.key.toLowerCase()];
+    if (!dir) return;
     e.preventDefault();
     if (anim) return;
     // Shift slides to the next junction, dead end or exit; plain arrows take a single step.
@@ -283,9 +354,19 @@
     begin(path);
   });
 
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    e.deltaY < 0 ? zoomIn() : zoomOut();
+  }, { passive: false });
+
+  for (const [id, fn] of [['zoom-in', zoomIn], ['zoom-out', zoomOut], ['zoom-fit', zoomFit]]) {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', () => { fn(); btn.blur(); });
+  }
+
   window.addEventListener('resize', () => {
     layout();
-    draw();
+    requestFrame();
   });
 
   layout();
