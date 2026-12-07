@@ -26,6 +26,11 @@
   let zoom = 1, zoomTarget = 1, zoomMax = 4;
   let cam = { x: pos.x, y: pos.y }; // camera centre in cell units (smoothly follows the cursor)
   let ox = 0, oy = 0; // world-to-viewport offset for the current frame
+  const droppings = new Set(); // "x,y" of cells where droppings were left
+  let leaveDroppings = false;
+  const droppingsBox = document.getElementById('droppings');
+  try { leaveDroppings = localStorage.getItem('mazorium.droppings') === '1'; } catch (e) { /* storage unavailable */ }
+  if (droppingsBox) droppingsBox.checked = leaveDroppings;
 
   // --- deterministic pseudo-randomness so redraws are stable ---------------
   function hash(a, b, c) {
@@ -206,6 +211,30 @@
     ctx.restore();
   }
 
+  // A few ink pellets per visited cell, placed deterministically so they don't shimmer.
+  function drawDroppings() {
+    if (!droppings.size) return;
+    const x0 = Math.floor((ox - margin) / cs) - 1, x1 = Math.ceil((ox + vw - margin) / cs) + 1;
+    const y0 = Math.floor((oy - margin) / cs) - 1, y1 = Math.ceil((oy + vh - margin) / cs) + 1;
+    ctx.save();
+    ctx.fillStyle = 'rgba(52,34,16,0.75)';
+    for (const key of droppings) {
+      const [x, y] = key.split(',').map(Number);
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      const base = center({ x, y });
+      const n = 2 + Math.floor(hash(x, y, 7) * 2); // 2 or 3 pellets
+      for (let i = 0; i < n; i++) {
+        const px = base.x + signed(x, y, 10 + i) * cs * 0.26;
+        const py = base.y + signed(x, y, 20 + i) * cs * 0.26;
+        const rx = cs * (0.03 + hash(x, y, 30 + i) * 0.025);
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx * 1.5, rx, hash(x, y, 40 + i) * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawThread() {
     const pts = trail.map(center);
     if (anim) pts.push(center(pos));
@@ -248,6 +277,7 @@
     ctx.translate(-ox, -oy);
     drawWalls();
     drawMarks();
+    drawDroppings();
     drawThread();
     drawCursor();
     ctx.restore();
@@ -256,7 +286,20 @@
   // --- movement ------------------------------------------------------------------
   const ease = (t) => t * t * (3 - 2 * t);
 
+  function drop(cell) {
+    if (leaveDroppings) droppings.add(cell.x + ',' + cell.y);
+  }
+
+  function setDroppings(on) {
+    leaveDroppings = on;
+    if (droppingsBox) droppingsBox.checked = on;
+    try { localStorage.setItem('mazorium.droppings', on ? '1' : '0'); } catch (e) { /* ignore */ }
+    if (on && !anim) drop({ x: Math.round(pos.x), y: Math.round(pos.y) });
+    requestFrame();
+  }
+
   function pushTrail(cell) {
+    drop(cell);
     const prev = trail[trail.length - 2];
     if (prev && prev.x === cell.x && prev.y === cell.y) trail.pop(); // walked back: wind the thread in
     else trail.push({ ...cell });
@@ -341,9 +384,11 @@
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = document.activeElement && document.activeElement.tagName;
-    if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return; // let the form use the keys
+    const typing = t === 'SELECT' || t === 'TEXTAREA' || (t === 'INPUT' && document.activeElement.type !== 'checkbox');
+    if (typing) return; // let the form use the keys
     if (e.key === '+' || e.key === '=') return void (e.preventDefault(), zoomIn());
     if (e.key === '-' || e.key === '_') return void (e.preventDefault(), zoomOut());
+    if (e.key === 'm' || e.key === 'M') return void (e.preventDefault(), setDroppings(!leaveDroppings));
     if (e.key === '0') return void (e.preventDefault(), zoomFit());
     const dir = KEYS[e.key] || KEYS[e.key.toLowerCase()];
     if (!dir) return;
@@ -364,11 +409,16 @@
     if (btn) btn.addEventListener('click', () => { fn(); btn.blur(); });
   }
 
+  if (droppingsBox) {
+    droppingsBox.addEventListener('change', () => { setDroppings(droppingsBox.checked); droppingsBox.blur(); });
+  }
+
   window.addEventListener('resize', () => {
     layout();
     requestFrame();
   });
 
   layout();
+  if (leaveDroppings) drop(pos); // the start cell counts
   draw();
 })();

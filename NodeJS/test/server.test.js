@@ -54,3 +54,16 @@ test('GET /healthz', async () => {
   const res = await fetch(base + '/healthz');
   assert.deepEqual(await res.json(), { status: 'ok' });
 });
+
+test('style param selects the carving algorithm; unknown falls back; default size is 40x40', async () => {
+  const api = await (await fetch(base + '/api/maze?width=6&height=6&seed=2&style=backtracker')).json();
+  assert.equal(api.style, 'backtracker');
+  const page = await (await fetch(base + '/maze?seed=2&style=prim')).text();
+  assert.match(page, /option value="prim" title="[^"]*" selected/);
+  const data = JSON.parse(page.match(/id="maze-data">([^<]*)</)[1]);
+  assert.equal(data.style, 'prim');
+  assert.equal(data.width, 40);
+  assert.equal(data.height, 40);
+  const bad = await (await fetch(base + '/api/maze?width=3&height=3&seed=2&style=bogus')).json();
+  assert.equal(bad.style, 'classic');
+});

@@ -3,6 +3,7 @@ const express = require('express');
 const path = require('path');
 const { Maze } = require('./src/maze');
 const { renderAscii } = require('./src/render');
+const { STYLES } = require('./src/generators');
 
 const MAX_UI_SIZE = 100; // the original form capped the UI at 40x40; zoom makes bigger mazes usable
 
@@ -13,9 +14,9 @@ function toInt(value, fallback) {
 
 /** Build, generate and solve a maze from query-string style params. */
 function buildMaze(query, maxSize) {
-  const width = Math.min(toInt(query.width, 10), maxSize);
-  const height = Math.min(toInt(query.height, 10), maxSize);
-  const maze = new Maze(width, height, toInt(query.seed, 0));
+  const width = Math.min(toInt(query.width, 40), maxSize);
+  const height = Math.min(toInt(query.height, 40), maxSize);
+  const maze = new Maze(width, height, toInt(query.seed, 0), query.style);
   maze.generate();
   return maze;
 }
@@ -40,6 +41,7 @@ function createApp() {
       width: maze.width,
       height: maze.height,
       seed: maze.seed,
+      style: maze.style,
       start: { x: maze.start.x, y: maze.start.y },
       end: { x: maze.end.x, y: maze.end.y },
       passages: maze.passages(),
@@ -47,6 +49,8 @@ function createApp() {
     res.render('maze', {
       maze,
       mazeJson,
+      styles: STYLES,
+      styleLabel: STYLES.find((s) => s.id === maze.style).label,
       lines: renderAscii(maze),
       dfsSteps: dfs ? dfs.length : null,
       bfsSteps: bfs ? bfs.length : null,

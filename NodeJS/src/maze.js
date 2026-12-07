@@ -1,6 +1,7 @@
 'use strict';
 const { Cell, clampCoord } = require('./cell');
-const { createRng, randInt, randomSeed } = require('./rng');
+const { createRng, randomSeed } = require('./rng');
+const { GENERATORS, DEFAULT_STYLE, isStyle } = require('./generators');
 
 /**
  * A rectangular maze. Coordinates are 1-based (column x, row y).
@@ -8,10 +9,11 @@ const { createRng, randInt, randomSeed } = require('./rng');
  * Width and height are clamped to 1..100.
  */
 class Maze {
-  constructor(width = 10, height = 10, seed = 0) {
+  constructor(width = 40, height = 40, seed = 0, style = DEFAULT_STYLE) {
     this.width = clampCoord(Math.trunc(width) || 0);
     this.height = clampCoord(Math.trunc(height) || 0);
     this.seed = Math.trunc(seed) || 0; // 0 means "pick a random seed on first generate"
+    this.style = isStyle(style) ? style : DEFAULT_STYLE; // carving algorithm, see generators.js
     this.matrix = [];
     this.start = new Cell(1, 1);
     this.end = new Cell(this.width, this.height);
@@ -20,12 +22,13 @@ class Maze {
   /** Generate (or regenerate) the maze. Returns the total number of cells. */
   generate() {
     this.matrix = [];
-    const unconnected = this._populateMatrix();
+    this._populateMatrix();
 
     this.start = this.getAt(1, 1);
     this.end = this.getAt(this.width, this.height);
 
-    this._generatePaths(unconnected);
+    if (this.seed === 0) this.seed = randomSeed();
+    GENERATORS[this.style](this, createRng(this.seed));
     return this.width * this.height;
   }
 
@@ -43,81 +46,6 @@ class Maze {
       }
     }
     return all;
-  }
-
-  /**
-   * Carve passages: starting from the end cell, random-walk through unconnected
-   * cells until the walk reaches a cell that already has a passage, then start a
-   * new walk from a random remaining unconnected cell. Returns the number of paths.
-   */
-  _generatePaths(allCells) {
-    if (allCells.length === 0) return 0;
-    if (this.width * this.height === 1) return 1;
-
-    if (this.seed === 0) this.seed = randomSeed();
-    const rng = createRng(this.seed);
-
-    // Pool of cells with no passages yet; swap-remove keeps removal O(1).
-    const pool = allCells.slice();
-    const poolIndex = new Map(pool.map((c, i) => [c, i]));
-    const removeFromPool = (cell) => {
-      const i = poolIndex.get(cell);
-      if (i === undefined) return;
-      const last = pool.pop();
-      if (last !== cell) {
-        pool[i] = last;
-        poolIndex.set(last, i);
-      }
-      poolIndex.delete(cell);
-    };
-
-    let pathCount = 0;
-    let cell = this.end;
-
-    while (pool.length > 0) {
-      const path = [cell];
-      const onPath = new Set(path);
-      pathCount++;
-
-      let extend = true;
-      while (extend) {
-        let valid = this._validNextCells(onPath, cell);
-
-        if (valid.length === 0) {
-          // Dead end: retire this cell and branch from a random earlier cell on the path.
-          removeFromPool(cell);
-          const candidates = path.slice();
-          while (valid.length === 0 && candidates.length > 0) {
-            const pick = randInt(rng, candidates.length);
-            cell = candidates.splice(pick, 1)[0];
-            valid = this._validNextCells(onPath, cell);
-          }
-          if (valid.length === 0) {
-            // Every cell on this path is boxed in; abandon it and start a fresh one.
-            break;
-          }
-        }
-
-        const next = valid[randInt(rng, valid.length)];
-        extend = next.isUnconnected();
-        cell.connectTo(next);
-        removeFromPool(cell);
-        cell = next;
-        path.push(cell);
-        onPath.add(cell);
-      }
-
-      if (pool.length > 0) {
-        cell = pool[randInt(rng, pool.length)];
-      }
-    }
-
-    return pathCount;
-  }
-
-  /** Neighbors of `cell` that it is not connected to and that are not on the current path. */
-  _validNextCells(onPath, cell) {
-    return cell.unconnectedNeighbors().filter((n) => !onPath.has(n));
   }
 
   /** Cell at 1-based (col, row), or null when outside the maze. */
@@ -184,6 +112,7 @@ class Maze {
       width: this.width,
       height: this.height,
       seed: this.seed,
+      style: this.style,
       start: { x: this.start.x, y: this.start.y },
       end: { x: this.end.x, y: this.end.y },
       cells: [...this].map((c) => c.toJSON()),

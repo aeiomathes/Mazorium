@@ -4,6 +4,11 @@
       <form method="get" action="/maze">
         <label>Width <input type="number" name="width" min="1" max="100" value="<%= maze.width %>" /></label>
         <label>Height <input type="number" name="height" min="1" max="100" value="<%= maze.height %>" /></label>
+        <label>Style
+          <select name="style">
+            <% for (const s of styles) { %><option value="<%= s.id %>" title="<%= s.blurb %>"<%= s.id === maze.style ? ' selected' : '' %>><%= s.label %></option><% } %>
+          </select>
+        </label>
         <label>Seed (0 for random) <input type="number" name="seed" value="0" /></label>
         <button type="submit">New maze</button>
       </form>
@@ -17,11 +22,14 @@
         <button type="button" id="zoom-fit" title="Fit whole maze (0)">Fit</button>
         <button type="button" id="zoom-in" title="Zoom in (+)">+</button>
       </div>
+      <div class="options">
+        <label class="toggle"><input type="checkbox" id="droppings" /> Leave mouse droppings <span class="dim">(M)</span></label>
+      </div>
       <p id="status" class="status" aria-live="polite"></p>
 
       <p class="hint">Arrow keys or WASD to step &middot; hold Shift to slide to the next junction &middot; +/&minus; or mouse wheel to zoom, 0 to fit</p>
       <p class="info">
-        Seed <%= maze.seed %> &middot;
+        <%= styleLabel %> &middot; Seed <%= maze.seed %> &middot;
         <%= dfsSteps !== null ? `DFS solution: ${dfsSteps} steps` : 'No DFS solution' %> &middot;
         <%= bfsSteps !== null ? `BFS solution: ${bfsSteps} steps` : 'No BFS solution' %>
       </p>

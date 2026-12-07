@@ -143,3 +143,55 @@ test('passages lists each open passage once and matches the connections', () => 
   assert.equal(p.length, 9 * 7 - 1);
   for (const [x1, y1, x2, y2] of p) assert.ok(m.getAt(x1, y1).isConnectedTo(m.getAt(x2, y2)));
 });
+
+const { STYLES } = require('../src/generators');
+
+function assertSpanningTree(m, label) {
+  const cells = [...m];
+  const edges = cells.reduce((n, c) => n + c.numConnections(), 0) / 2;
+  assert.equal(edges, cells.length - 1, `${label}: edge count`);
+  const seen = new Set([m.start]);
+  const stack = [m.start];
+  while (stack.length) {
+    for (const n of stack.pop().connections) if (!seen.has(n)) { seen.add(n); stack.push(n); }
+  }
+  assert.equal(seen.size, cells.length, `${label}: reachability`);
+  for (const c of cells) for (const n of c.connections) assert.ok(c.isNeighborTo(n), `${label}: adjacency`);
+}
+
+for (const { id } of STYLES) {
+  test(`style ${id}: perfect mazes of many shapes and seeds`, () => {
+    for (const [w, h] of [[1, 1], [2, 2], [1, 25], [25, 1], [13, 9], [40, 40], [100, 100]]) {
+      for (let seed = 1; seed <= (w * h > 5000 ? 3 : 12); seed++) {
+        const m = new Maze(w, h, seed, id);
+        m.generate();
+        assert.equal(m.style, id);
+        assertSpanningTree(m, `${id} ${w}x${h} seed ${seed}`);
+        assert.ok(m.findPathBFS());
+      }
+    }
+  });
+
+  test(`style ${id}: same seed reproduces the maze`, () => {
+    const sig = (m) => JSON.stringify(m.passages());
+    const a = new Maze(20, 20, 99, id); a.generate();
+    const b = new Maze(20, 20, 99, id); b.generate();
+    assert.equal(sig(a), sig(b));
+  });
+}
+
+test('styles produce different mazes from the same seed', () => {
+  const sigs = new Set(STYLES.map(({ id }) => {
+    const m = new Maze(20, 20, 5, id);
+    m.generate();
+    return JSON.stringify(m.passages());
+  }));
+  assert.equal(sigs.size, STYLES.length);
+});
+
+test('unknown style falls back to classic; default size is 40x40', () => {
+  const m = new Maze(undefined, undefined, 1, 'nope');
+  assert.equal(m.style, 'classic');
+  assert.equal(m.width, 40);
+  assert.equal(m.height, 40);
+});
