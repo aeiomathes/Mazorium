@@ -55,5 +55,48 @@
     return path;
   }
 
-  return { DIRS, OPPOSITE, createGrid, step, slide };
+  /**
+   * Shortest route between two cells (BFS). Returns the cells after `from` up to and
+   * including `to`, [] if they are the same cell, or null if unreachable.
+   */
+  function route(grid, from, to) {
+    if (from.x === to.x && from.y === to.y) return [];
+    const key = (c) => c.x + ',' + c.y;
+    const parent = new Map([[key(from), null]]);
+    const queue = [from];
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head];
+      for (const d of grid.exits(cur.x, cur.y)) {
+        const next = { x: cur.x + DIRS[d][0], y: cur.y + DIRS[d][1] };
+        const k = key(next);
+        if (parent.has(k)) continue;
+        parent.set(k, cur);
+        if (next.x === to.x && next.y === to.y) {
+          const path = [];
+          for (let c = next; key(c) !== key(from); c = parent.get(key(c))) path.push(c);
+          return path.reverse();
+        }
+        queue.push(next);
+      }
+    }
+    return null;
+  }
+
+  /**
+   * A hint: follow the correct route to `end` from where you stand, stopping at the next
+   * decision point (a cell that is not a plain corridor) or at the end itself.
+   */
+  function hint(grid, from, end) {
+    const r = route(grid, from, end);
+    if (!r) return [];
+    const out = [];
+    for (const c of r) {
+      out.push(c);
+      if (c.x === end.x && c.y === end.y) break;
+      if (grid.exits(c.x, c.y).length !== 2) break;
+    }
+    return out;
+  }
+
+  return { DIRS, OPPOSITE, createGrid, step, slide, route, hint };
 });

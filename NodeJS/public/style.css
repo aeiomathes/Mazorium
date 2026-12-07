@@ -22,7 +22,7 @@ form button { padding: .45rem 1rem; font: inherit; color: #efdfb5; background: #
 form button:hover { background: #8b1e1e; }
 
 .sheet { display: inline-block; max-width: 100%; box-shadow: 0 12px 30px rgba(0,0,0,.55); border-radius: 2px; line-height: 0; }
-.sheet canvas { display: block; }
+.sheet canvas { display: block; cursor: pointer; }
 .maze { font-family: "Lucida Console", Consolas, monospace; line-height: 1.2; overflow-x: auto; color: #2a1a0c; background: #efdfb5; padding: 1rem; }
 
 .status { min-height: 1.6em; margin: 1rem 0 .2rem; font-size: 1.2rem; font-style: italic; color: #e8c98a; }

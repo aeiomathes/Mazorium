@@ -62,3 +62,51 @@ test('on real mazes every slide ends at a junction, dead end, or exit, and walks
     }
   }
 });
+
+const { route, hint } = require('../public/navigator');
+
+test('route returns the cells after the start up to the target', () => {
+  assert.deepEqual(route(grid, { x: 1, y: 1 }, { x: 3, y: 2 }), [{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 3, y: 2 }]);
+  assert.deepEqual(route(grid, { x: 1, y: 1 }, { x: 1, y: 1 }), []);
+});
+
+test('route returns null when unreachable', () => {
+  const split = createGrid(3, 1, [[1, 1, 2, 1]]);
+  assert.equal(route(split, { x: 1, y: 1 }, { x: 3, y: 1 }), null);
+});
+
+test('hint follows the route and stops at the next decision point', () => {
+  // From the start toward (4,3): runs the corridor to the junction at (3,2)
+  assert.deepEqual(hint(grid, { x: 1, y: 1 }, { x: 4, y: 3 }), [{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 3, y: 2 }]);
+  // From the junction, the next stretch is a single step to (4,2), which is also a junction
+  assert.deepEqual(hint(grid, { x: 3, y: 2 }, { x: 4, y: 3 }), [{ x: 4, y: 2 }]);
+});
+
+test('hint leads back out of a dead end toward the exit', () => {
+  // (4,1) is a dead end hanging off (4,2); the way to (1,3) is back through (4,2)
+  const p = hint(grid, { x: 4, y: 1 }, { x: 1, y: 3 });
+  assert.deepEqual(p, [{ x: 4, y: 2 }]);
+});
+
+test('on real mazes, repeated hints always reach the exit along the shortest route', () => {
+  for (const style of ['classic', 'backtracker', 'prim', 'wilson']) {
+    const m = new Maze(30, 30, 3, style);
+    m.generate();
+    const g = createGrid(30, 30, m.passages());
+    const end = { x: 30, y: 30 };
+    let here = { x: 1, y: 1 };
+    // wander off into a random part first, then let hints bring us home
+    const cells = [...m];
+    const stray = cells[Math.floor(cells.length / 3)];
+    here = { x: stray.x, y: stray.y };
+    for (let i = 0; i < 2000 && !(here.x === end.x && here.y === end.y); i++) {
+      const before = route(g, here, end).length;
+      const h = hint(g, here, end);
+      assert.ok(h.length >= 1);
+      here = h.at(-1);
+      const after = route(g, here, end).length;
+      assert.equal(after, before - h.length, `${style}: hint stayed on the shortest route`);
+    }
+    assert.deepEqual(here, end, `${style}: reached the exit`);
+  }
+});

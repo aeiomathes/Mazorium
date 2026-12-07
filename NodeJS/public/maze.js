@@ -5,7 +5,7 @@
   const canvas = document.getElementById('maze-canvas');
   const statusEl = document.getElementById('status');
   const ctx = canvas.getContext('2d');
-  const { createGrid, step, slide } = window.MazeNav;
+  const { createGrid, step, slide, route, hint } = window.MazeNav;
 
   const { width, height, seed } = data;
   const grid = createGrid(width, height, data.passages);
@@ -26,6 +26,7 @@
   let zoom = 1, zoomTarget = 1, zoomMax = 4;
   let cam = { x: pos.x, y: pos.y }; // camera centre in cell units (smoothly follows the cursor)
   let ox = 0, oy = 0; // world-to-viewport offset for the current frame
+  const visited = new Set([data.start.x + ',' + data.start.y]); // every cell ever reached
   const droppings = new Set(); // "x,y" of cells where droppings were left
   let leaveDroppings = false;
   const droppingsBox = document.getElementById('droppings');
@@ -211,6 +212,25 @@
     ctx.restore();
   }
 
+  // A soft sepia wash over cells with droppings. It is subtle when cells are big and
+  // strengthens as they shrink, so progress stays readable on very large mazes.
+  function drawDroppingsShade() {
+    if (!droppings.size) return;
+    const t = Math.max(0, Math.min(1, (30 - cs) / 22)); // 0 at cs>=30, 1 at cs<=8
+    const alpha = 0.1 + t * 0.32;
+    const x0 = Math.floor((ox - margin) / cs) - 1, x1 = Math.ceil((ox + vw - margin) / cs) + 1;
+    const y0 = Math.floor((oy - margin) / cs) - 1, y1 = Math.ceil((oy + vh - margin) / cs) + 1;
+    ctx.save();
+    ctx.fillStyle = `rgba(150,95,35,${alpha})`;
+    for (const key of droppings) {
+      const [x, y] = key.split(',').map(Number);
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      const inset = cs * 0.04;
+      ctx.fillRect(margin + (x - 1) * cs + inset, margin + (y - 1) * cs + inset, cs - inset * 2, cs - inset * 2);
+    }
+    ctx.restore();
+  }
+
   // A few ink pellets per visited cell, placed deterministically so they don't shimmer.
   function drawDroppings() {
     if (!droppings.size) return;
@@ -226,7 +246,7 @@
       for (let i = 0; i < n; i++) {
         const px = base.x + signed(x, y, 10 + i) * cs * 0.26;
         const py = base.y + signed(x, y, 20 + i) * cs * 0.26;
-        const rx = cs * (0.03 + hash(x, y, 30 + i) * 0.025);
+        const rx = Math.max(1.1, cs * (0.03 + hash(x, y, 30 + i) * 0.025)); // never vanishingly small
         ctx.beginPath();
         ctx.ellipse(px, py, rx * 1.5, rx, hash(x, y, 40 + i) * Math.PI, 0, Math.PI * 2);
         ctx.fill();
@@ -275,6 +295,7 @@
     ctx.drawImage(paper, 0, 0, vw, vh); // the sheet stays put; the map moves over it
     ctx.save();
     ctx.translate(-ox, -oy);
+    drawDroppingsShade();
     drawWalls();
     drawMarks();
     drawDroppings();
@@ -299,6 +320,7 @@
   }
 
   function pushTrail(cell) {
+    visited.add(cell.x + ',' + cell.y);
     drop(cell);
     const prev = trail[trail.length - 2];
     if (prev && prev.x === cell.x && prev.y === cell.y) trail.pop(); // walked back: wind the thread in
@@ -315,14 +337,15 @@
 
   function begin(path) {
     if (!path.length) return;
-    anim = { from: { ...pos }, path, pushed: 0, t0: performance.now() };
+    const stepMs = path.length > 20 ? Math.max(16, 1400 / path.length) : STEP_MS;
+    anim = { from: { ...pos }, path, pushed: 0, t0: performance.now(), stepMs };
     statusEl.textContent = '';
     requestFrame();
   }
 
   function advanceAnim(now) {
     const a = anim;
-    const idx = Math.max(0, Math.floor((now - a.t0) / STEP_MS));
+    const idx = Math.max(0, Math.floor((now - a.t0) / a.stepMs));
     while (a.pushed < Math.min(idx, a.path.length)) pushTrail(a.path[a.pushed++]);
     if (idx >= a.path.length) {
       pos = { ...a.path[a.path.length - 1] };
@@ -332,7 +355,7 @@
     }
     const from = idx === 0 ? a.from : a.path[idx - 1];
     const to = a.path[idx];
-    const f = ease(Math.max(0, (now - a.t0 - idx * STEP_MS) / STEP_MS));
+    const f = ease(Math.max(0, (now - a.t0 - idx * a.stepMs) / a.stepMs));
     pos = { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f };
   }
 
@@ -397,6 +420,22 @@
     // Shift slides to the next junction, dead end or exit; plain arrows take a single step.
     const path = e.shiftKey ? slide(grid, pos, dir, end) : [step(grid, pos, dir)].filter(Boolean);
     begin(path);
+  });
+
+  // Click a visited cell to walk back to it; click anywhere else for a hint (follow the
+  // correct route to the exit as far as the next decision point).
+  canvas.addEventListener('click', (e) => {
+    if (anim) return;
+    const rect = canvas.getBoundingClientRect();
+    const wx = (e.clientX - rect.left) * (vw / rect.width) + ox;
+    const wy = (e.clientY - rect.top) * (vh / rect.height) + oy;
+    const cx = Math.floor((wx - margin) / cs) + 1;
+    const cy = Math.floor((wy - margin) / cs) + 1;
+    if (cx < 1 || cx > width || cy < 1 || cy > height) return;
+    const here = { x: Math.round(pos.x), y: Math.round(pos.y) };
+    if (cx === here.x && cy === here.y) return;
+    if (visited.has(cx + ',' + cy)) begin(route(grid, here, { x: cx, y: cy }) || []);
+    else begin(hint(grid, here, end));
   });
 
   canvas.addEventListener('wheel', (e) => {

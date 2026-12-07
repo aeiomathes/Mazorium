@@ -27,7 +27,7 @@
       </div>
       <p id="status" class="status" aria-live="polite"></p>
 
-      <p class="hint">Arrow keys or WASD to step &middot; hold Shift to slide to the next junction &middot; +/&minus; or mouse wheel to zoom, 0 to fit</p>
+      <p class="hint">Arrow keys or WASD to step &middot; hold Shift to slide to the next junction &middot; click a visited cell to go back to it, click anywhere else for a hint &middot; +/&minus; or mouse wheel to zoom, 0 to fit</p>
       <p class="info">
         <%= styleLabel %> &middot; Seed <%= maze.seed %> &middot;
         <%= dfsSteps !== null ? `DFS solution: ${dfsSteps} steps` : 'No DFS solution' %> &middot;
