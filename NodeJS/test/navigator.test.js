@@ -110,3 +110,36 @@ test('on real mazes, repeated hints always reach the exit along the shortest rou
     assert.deepEqual(here, end, `${style}: reached the exit`);
   }
 });
+
+const { visible } = require('../public/navigator');
+const keys = (cells) => cells.map((c) => `${c.x},${c.y}`).sort();
+
+test('visible sees the cell itself and straight down open corridors', () => {
+  // From (1,1) the grid has a corridor right to (3,1) and down to (1,3)
+  const seen = keys(visible(grid, { x: 1, y: 1 }));
+  for (const k of ['1,1', '2,1', '3,1', '1,2', '1,3']) assert.ok(seen.includes(k), k);
+});
+
+test('visible peeks one cell into side openings but not beyond them', () => {
+  // Walking right along row 1, (3,1) opens down to (3,2): seen, but (3,3) is not (it is around a bend)
+  const seen = keys(visible(grid, { x: 1, y: 1 }, 2));
+  assert.ok(seen.includes('3,1'));
+  assert.ok(seen.includes('3,2'));
+  assert.ok(!seen.includes('3,3'));
+});
+
+test('visible is stopped by walls and capped by range', () => {
+  assert.ok(!keys(visible(grid, { x: 2, y: 1 })).includes('2,2')); // wall below (2,1)
+  assert.deepEqual(keys(visible(grid, { x: 1, y: 1 }, 1)), ['1,1', '1,2', '2,1']);
+});
+
+test('on real mazes visibility only ever includes cells reachable in a straight line or one peek', () => {
+  const m = new Maze(30, 30, 8);
+  m.generate();
+  const g = createGrid(30, 30, m.passages());
+  for (const c of m) {
+    const seen = visible(g, { x: c.x, y: c.y }, 8);
+    assert.ok(seen.length >= 1 + g.exits(c.x, c.y).length);
+    for (const s of seen) assert.ok(Math.abs(s.x - c.x) + Math.abs(s.y - c.y) <= 9);
+  }
+});

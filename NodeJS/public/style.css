@@ -28,7 +28,7 @@ form button:hover { background: #8b1e1e; }
 .status { min-height: 1.6em; margin: 1rem 0 .2rem; font-size: 1.2rem; font-style: italic; color: #e8c98a; }
 .hint, .info { margin: .2rem 0; font-size: .85rem; opacity: .75; }
 
-.options { margin-top: .7rem; font-size: .9rem; }
+.options { margin-top: .7rem; font-size: .9rem; display: flex; gap: 1.6rem; justify-content: center; }
 .toggle { cursor: pointer; user-select: none; }
 .toggle .dim { opacity: .6; }
 .zoom { margin-top: .9rem; display: inline-flex; gap: .3rem; }

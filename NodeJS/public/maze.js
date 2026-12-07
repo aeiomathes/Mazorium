@@ -5,7 +5,7 @@
   const canvas = document.getElementById('maze-canvas');
   const statusEl = document.getElementById('status');
   const ctx = canvas.getContext('2d');
-  const { createGrid, step, slide, route, hint } = window.MazeNav;
+  const { createGrid, step, slide, route, hint, visible } = window.MazeNav;
 
   const { width, height, seed } = data;
   const grid = createGrid(width, height, data.passages);
@@ -13,6 +13,8 @@
 
   const INK = '#2a1a0c';
   const STEP_MS = 70;
+  const VISION = 8; // how far you can see down a straight corridor, in cells
+  const FOG_REMEMBERED = 0.45; // veil over cells seen earlier but not in view now
 
   // --- state -------------------------------------------------------------
   let pos = { x: data.start.x, y: data.start.y };
@@ -26,6 +28,21 @@
   let zoom = 1, zoomTarget = 1, zoomMax = 4;
   let cam = { x: pos.x, y: pos.y }; // camera centre in cell units (smoothly follows the cursor)
   let ox = 0, oy = 0; // world-to-viewport offset for the current frame
+  // Fog of war. Vision is always tracked, so switching fog on shows what you would have seen.
+  const seenCells = new Uint8Array(width * height);
+  const fogTarget = new Float32Array(width * height).fill(1); // veil opacity we are fading toward
+  const fogNow = new Float32Array(width * height).fill(1); // veil opacity currently shown
+  const fogCanvas = document.createElement('canvas'); // one pixel per cell, scaled up smoothly
+  fogCanvas.width = width;
+  fogCanvas.height = height;
+  const fogCtx = fogCanvas.getContext('2d');
+  const fogImage = fogCtx.createImageData(width, height);
+  for (let i = 0; i < width * height; i++) { fogImage.data[i * 4] = 40; fogImage.data[i * 4 + 1] = 28; fogImage.data[i * 4 + 2] = 17; }
+  let visionKey = '';
+  let fogOn = false;
+  try { fogOn = localStorage.getItem('mazorium.fog') === '1'; } catch (e) { /* storage unavailable */ }
+  const fogBox = document.getElementById('fog');
+  if (fogBox) fogBox.checked = fogOn;
   const visited = new Set([data.start.x + ',' + data.start.y]); // every cell ever reached
   const droppings = new Set(); // "x,y" of cells where droppings were left
   let leaveDroppings = false;
@@ -255,6 +272,55 @@
     ctx.restore();
   }
 
+  // Recompute what is visible whenever we move to a new cell.
+  function updateVision(force) {
+    const cx = Math.min(width, Math.max(1, Math.round(pos.x)));
+    const cy = Math.min(height, Math.max(1, Math.round(pos.y)));
+    const key = cx + ',' + cy;
+    if (key === visionKey && !force) return;
+    visionKey = key;
+    const inView = visible(grid, { x: cx, y: cy }, VISION);
+    for (const c of inView) seenCells[(c.y - 1) * width + (c.x - 1)] = 1;
+    for (let i = 0; i < fogTarget.length; i++) fogTarget[i] = seenCells[i] ? FOG_REMEMBERED : 1;
+    for (const c of inView) fogTarget[(c.y - 1) * width + (c.x - 1)] = 0;
+  }
+
+  function snapFog() {
+    fogNow.set(fogTarget);
+    paintFog();
+  }
+
+  function paintFog() {
+    const d = fogImage.data;
+    for (let i = 0; i < fogNow.length; i++) d[i * 4 + 3] = Math.round(fogNow[i] * 255);
+    fogCtx.putImageData(fogImage, 0, 0);
+  }
+
+  // Fade the veil toward its targets. Returns true once everything has settled.
+  function smoothFog(dt) {
+    if (!fogOn) return true;
+    const k = 1 - Math.exp(-dt / 220);
+    let settled = true;
+    for (let i = 0; i < fogNow.length; i++) {
+      const diff = fogTarget[i] - fogNow[i];
+      if (diff === 0) continue;
+      if (Math.abs(diff) < 0.004) fogNow[i] = fogTarget[i];
+      else { fogNow[i] += diff * k; settled = false; }
+    }
+    paintFog();
+    return settled;
+  }
+
+  // The unexplored dark. Each cell is one pixel scaled up with smoothing, so edges are soft.
+  function drawFog() {
+    if (!fogOn) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(fogCanvas, margin, margin, width * cs, height * cs);
+    ctx.restore();
+  }
+
   function drawThread() {
     const pts = trail.map(center);
     if (anim) pts.push(center(pos));
@@ -297,9 +363,10 @@
     ctx.translate(-ox, -oy);
     drawDroppingsShade();
     drawWalls();
-    drawMarks();
     drawDroppings();
     drawThread();
+    drawFog();
+    drawMarks();
     drawCursor();
     ctx.restore();
   }
@@ -316,6 +383,14 @@
     if (droppingsBox) droppingsBox.checked = on;
     try { localStorage.setItem('mazorium.droppings', on ? '1' : '0'); } catch (e) { /* ignore */ }
     if (on && !anim) drop({ x: Math.round(pos.x), y: Math.round(pos.y) });
+    requestFrame();
+  }
+
+  function setFog(on) {
+    fogOn = on;
+    if (fogBox) fogBox.checked = on;
+    try { localStorage.setItem('mazorium.fog', on ? '1' : '0'); } catch (e) { /* ignore */ }
+    if (on) snapFog();
     requestFrame();
   }
 
@@ -385,7 +460,8 @@
     raf = 0;
     const dt = Math.min(Math.max(now - lastT, 0), 50);
     if (anim) advanceAnim(now);
-    const settled = smooth(dt);
+    updateVision(false);
+    const settled = smooth(dt) & smoothFog(dt);
     draw();
     if (anim || !settled) requestFrame();
   }
@@ -411,6 +487,7 @@
     if (typing) return; // let the form use the keys
     if (e.key === '+' || e.key === '=') return void (e.preventDefault(), zoomIn());
     if (e.key === '-' || e.key === '_') return void (e.preventDefault(), zoomOut());
+    if (e.key === 'f' || e.key === 'F') return void (e.preventDefault(), setFog(!fogOn));
     if (e.key === 'm' || e.key === 'M') return void (e.preventDefault(), setDroppings(!leaveDroppings));
     if (e.key === '0') return void (e.preventDefault(), zoomFit());
     const dir = KEYS[e.key] || KEYS[e.key.toLowerCase()];
@@ -448,6 +525,9 @@
     if (btn) btn.addEventListener('click', () => { fn(); btn.blur(); });
   }
 
+  if (fogBox) {
+    fogBox.addEventListener('change', () => { setFog(fogBox.checked); fogBox.blur(); });
+  }
   if (droppingsBox) {
     droppingsBox.addEventListener('change', () => { setDroppings(droppingsBox.checked); droppingsBox.blur(); });
   }
@@ -458,6 +538,8 @@
   });
 
   layout();
+  updateVision(true);
+  if (fogOn) snapFog();
   if (leaveDroppings) drop(pos); // the start cell counts
   draw();
 })();

@@ -98,5 +98,30 @@
     return out;
   }
 
-  return { DIRS, OPPOSITE, createGrid, step, slide, route, hint };
+  /**
+   * Cells visible from `pos`: look down each open corridor in a straight line (up to
+   * `range` cells, stopped by walls), also seeing one cell into any side opening along
+   * the way, so junctions reveal their exits.
+   */
+  function visible(grid, pos, range = Infinity) {
+    const seen = new Map([[pos.x + ',' + pos.y, { x: pos.x, y: pos.y }]]);
+    const add = (c) => seen.set(c.x + ',' + c.y, c);
+    for (const dir of DIR_NAMES) {
+      let cur = pos;
+      for (let i = 0; i < range; i++) {
+        const next = step(grid, cur, dir);
+        if (!next) break;
+        add(next);
+        cur = next;
+        for (const side of DIR_NAMES) {
+          if (side === dir || side === OPPOSITE[dir]) continue;
+          const peek = step(grid, cur, side);
+          if (peek) add(peek);
+        }
+      }
+    }
+    return [...seen.values()];
+  }
+
+  return { DIRS, OPPOSITE, createGrid, step, slide, route, hint, visible };
 });
