@@ -1,21 +1,27 @@
 <%- include('partials/head', { title: 'Your Maze' }) %>
-    <main>
+    <main class="wide">
       <h1>A maze</h1>
       <form method="get" action="/maze">
-        <label>Width: <input type="number" name="width" min="1" max="40" value="<%= maze.width %>" /></label>
-        <label>Height: <input type="number" name="height" min="1" max="40" value="<%= maze.height %>" /></label>
-        <label>Random seed (0 for a random maze): <input type="number" name="seed" value="0" /></label>
+        <label>Width <input type="number" name="width" min="1" max="40" value="<%= maze.width %>" /></label>
+        <label>Height <input type="number" name="height" min="1" max="40" value="<%= maze.height %>" /></label>
+        <label>Seed (0 for random) <input type="number" name="seed" value="0" /></label>
         <button type="submit">New maze</button>
       </form>
 
-      <pre class="maze"><%= lines.join('\n') %></pre>
+      <div class="sheet">
+        <canvas id="maze-canvas" aria-label="Maze. Use the arrow keys to move."></canvas>
+        <noscript><pre class="maze"><%= lines.join('\n') %></pre></noscript>
+      </div>
+      <p id="status" class="status" aria-live="polite"></p>
 
-      <!-- TODO: navigation - a cursor that wanders through the maze -->
-
-      <p>
-        Seed: <%= maze.seed %><br />
-        <%= dfsSteps !== null ? `Depth first search (DFS) solution in ${dfsSteps} steps` : 'No depth first search solution identified' %><br />
-        <%= bfsSteps !== null ? `Breadth first search (BFS) solution in ${bfsSteps} steps` : 'No breadth first search solution identified' %>
+      <p class="hint">Arrow keys or WASD to step &middot; hold Shift to slide to the next junction</p>
+      <p class="info">
+        Seed <%= maze.seed %> &middot;
+        <%= dfsSteps !== null ? `DFS solution: ${dfsSteps} steps` : 'No DFS solution' %> &middot;
+        <%= bfsSteps !== null ? `BFS solution: ${bfsSteps} steps` : 'No BFS solution' %>
       </p>
     </main>
+    <script type="application/json" id="maze-data"><%- mazeJson %></script>
+    <script src="/navigator.js"></script>
+    <script src="/maze.js"></script>
 <%- include('partials/foot') %>

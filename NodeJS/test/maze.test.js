@@ -135,3 +135,11 @@ test('ascii render has a line per row plus header, and an open exit', () => {
   // End cell (bottom-right) has no floor.
   assert.equal(lines.at(-1).at(-2), ' ');
 });
+
+test('passages lists each open passage once and matches the connections', () => {
+  const m = new Maze(9, 7, 4);
+  m.generate();
+  const p = m.passages();
+  assert.equal(p.length, 9 * 7 - 1);
+  for (const [x1, y1, x2, y2] of p) assert.ok(m.getAt(x1, y1).isConnectedTo(m.getAt(x2, y2)));
+});

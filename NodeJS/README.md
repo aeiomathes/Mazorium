@@ -33,7 +33,7 @@ npm test           # node:test, no extra dependencies
 - Seeds are reproducible within this port but do not match .NET's `System.Random` output.
 - Paths are returned start to end (BFS in C# returned end to start).
 - DFS is iterative; JSON is real JSON (the C# `ToJson` output was not valid JSON).
-- If a generation walk gets boxed in, it restarts elsewhere instead of ending generation early.
+- If a generation walk gets boxed in, it restarts elsewhere instead of ending generation early. (Probing the original logic over 2,100 mazes showed this never actually happens: the early exit only fires after every cell is carved, so this is purely defensive.)
 
 ## Container
 

@@ -24,9 +24,14 @@ test('GET /maze renders a maze with the requested seed and solution info', async
   const res = await fetch(base + '/maze?width=8&height=6&seed=77');
   assert.equal(res.status, 200);
   const html = await res.text();
-  assert.match(html, /Seed: 77/);
-  assert.match(html, /DFS\) solution in \d+ steps/);
-  assert.match(html, /BFS\) solution in \d+ steps/);
+  assert.match(html, /Seed 77/);
+  assert.match(html, /DFS solution: \d+ steps/);
+  assert.match(html, /BFS solution: \d+ steps/);
+  const data = JSON.parse(html.match(/id="maze-data">([^<]*)</)[1]);
+  assert.equal(data.width, 8);
+  assert.equal(data.height, 6);
+  assert.equal(data.seed, 77);
+  assert.equal(data.passages.length, 8 * 6 - 1);
 });
 
 test('GET /maze caps the UI at 40x40 and tolerates junk input', async () => {

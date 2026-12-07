@@ -35,8 +35,18 @@ function createApp() {
     const maze = buildMaze(req.query, MAX_UI_SIZE);
     const dfs = maze.findPathDFS();
     const bfs = maze.findPathBFS();
+    // Compact data for the in-page renderer. Escape '<' so it can never close the script tag.
+    const mazeJson = JSON.stringify({
+      width: maze.width,
+      height: maze.height,
+      seed: maze.seed,
+      start: { x: maze.start.x, y: maze.start.y },
+      end: { x: maze.end.x, y: maze.end.y },
+      passages: maze.passages(),
+    }).replace(/</g, '\\u003c');
     res.render('maze', {
       maze,
+      mazeJson,
       lines: renderAscii(maze),
       dfsSteps: dfs ? dfs.length : null,
       bfsSteps: bfs ? bfs.length : null,

@@ -167,6 +167,17 @@ class Maze {
     return null;
   }
 
+  /** Open passages as [x1, y1, x2, y2] pairs (each listed once), a compact form for clients. */
+  passages() {
+    const out = [];
+    for (const c of this) {
+      for (const n of c.connections) {
+        if (n.y > c.y || (n.y === c.y && n.x > c.x)) out.push([c.x, c.y, n.x, n.y]);
+      }
+    }
+    return out;
+  }
+
   /** Plain-object representation, safe for JSON.stringify. */
   toJSON() {
     return {
