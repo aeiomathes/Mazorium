@@ -1,0 +1,21 @@
+<%- include('partials/head', { title: 'Your Maze' }) %>
+    <main>
+      <h1>A maze</h1>
+      <form method="get" action="/maze">
+        <label>Width: <input type="number" name="width" min="1" max="40" value="<%= maze.width %>" /></label>
+        <label>Height: <input type="number" name="height" min="1" max="40" value="<%= maze.height %>" /></label>
+        <label>Random seed (0 for a random maze): <input type="number" name="seed" value="0" /></label>
+        <button type="submit">New maze</button>
+      </form>
+
+      <pre class="maze"><%= lines.join('\n') %></pre>
+
+      <!-- TODO: navigation - a cursor that wanders through the maze -->
+
+      <p>
+        Seed: <%= maze.seed %><br />
+        <%= dfsSteps !== null ? `Depth first search (DFS) solution in ${dfsSteps} steps` : 'No depth first search solution identified' %><br />
+        <%= bfsSteps !== null ? `Breadth first search (BFS) solution in ${bfsSteps} steps` : 'No breadth first search solution identified' %>
+      </p>
+    </main>
+<%- include('partials/foot') %>

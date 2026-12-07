@@ -1,0 +1,51 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createApp } = require('../server');
+
+let server;
+let base;
+
+test.before(async () => {
+  server = createApp().listen(0);
+  await new Promise((r) => server.once('listening', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+test.after(() => server.close());
+
+test('GET / renders the welcome page', async () => {
+  const res = await fetch(base + '/');
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /magical Mazorium/);
+});
+
+test('GET /maze renders a maze with the requested seed and solution info', async () => {
+  const res = await fetch(base + '/maze?width=8&height=6&seed=77');
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /Seed: 77/);
+  assert.match(html, /DFS\) solution in \d+ steps/);
+  assert.match(html, /BFS\) solution in \d+ steps/);
+});
+
+test('GET /maze caps the UI at 40x40 and tolerates junk input', async () => {
+  const res = await fetch(base + '/maze?width=999&height=abc&seed=x');
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /name="width" min="1" max="40" value="40"/);
+});
+
+test('GET /api/maze returns the maze as JSON, deterministic per seed', async () => {
+  const a = await (await fetch(base + '/api/maze?width=5&height=5&seed=3')).json();
+  const b = await (await fetch(base + '/api/maze?width=5&height=5&seed=3')).json();
+  assert.equal(a.width, 5);
+  assert.equal(a.cells.length, 25);
+  assert.deepEqual(a, b);
+  assert.equal(a.solution[0].x, 1);
+  assert.deepEqual(a.solution.at(-1), { x: 5, y: 5 });
+});
+
+test('GET /healthz', async () => {
+  const res = await fetch(base + '/healthz');
+  assert.deepEqual(await res.json(), { status: 'ok' });
+});

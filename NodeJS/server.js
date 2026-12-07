@@ -1,30 +1,65 @@
 'use strict';
 const express = require('express');
 const path = require('path');
+const { Maze } = require('./src/maze');
+const { renderAscii } = require('./src/render');
+
+const MAX_UI_SIZE = 40; // the original form capped the UI at 40x40
+
+function toInt(value, fallback) {
+  const n = Number.parseInt(value, 10);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/** Build, generate and solve a maze from query-string style params. */
+function buildMaze(query, maxSize) {
+  const width = Math.min(toInt(query.width, 10), maxSize);
+  const height = Math.min(toInt(query.height, 10), maxSize);
+  const maze = new Maze(width, height, toInt(query.seed, 0));
+  maze.generate();
+  return maze;
+}
 
 function createApp() {
   const app = express();
-
-  // Parse JSON bodies
-  app.use(express.json());
-
-  // Serve static client files
+  app.set('views', path.join(__dirname, 'views'));
+  app.set('view engine', 'ejs');
   app.use(express.static(path.join(__dirname, 'public')));
 
-  // Simple API endpoint
-  app.get('/api/hello', (req, res) => {
-    res.json({ message: 'Hello from the Express server \uD83D\uDC4B' });
+  app.get('/', (req, res) => {
+    res.render('index');
   });
+
+  // Rendered maze page (replaces the MVC Maze/AMaze action)
+  app.get('/maze', (req, res) => {
+    const maze = buildMaze(req.query, MAX_UI_SIZE);
+    const dfs = maze.findPathDFS();
+    const bfs = maze.findPathBFS();
+    res.render('maze', {
+      maze,
+      lines: renderAscii(maze),
+      dfsSteps: dfs ? dfs.length : null,
+      bfsSteps: bfs ? bfs.length : null,
+    });
+  });
+
+  // JSON maze description (replaces the Mapi controller); also what a client-side navigator will consume
+  app.get('/api/maze', (req, res) => {
+    const maze = buildMaze(req.query, 100);
+    const bfs = maze.findPathBFS();
+    res.json({ ...maze.toJSON(), solution: bfs ? bfs.map((c) => ({ x: c.x, y: c.y })) : null });
+  });
+
+  app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
 
   return app;
 }
 
-// Start server only when run directly (not when imported)
 if (require.main === module) {
   const app = createApp();
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => {
-    console.log(`Server listening at http://localhost:${PORT}`);
+    console.log(`Mazorium listening at http://localhost:${PORT}`);
   });
 }
 

@@ -14,3 +14,8 @@ main {
   border-radius: 12px;
   box-shadow: 0 10px 25px rgba(0,0,0,0.08);
 }
+main.center { text-align: center; }
+form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-bottom: 1rem; }
+form label { display: flex; flex-direction: column; font-weight: bold; font-size: .9rem; }
+form input { width: 8rem; padding: .3rem; }
+.maze { font-family: "Lucida Console", Consolas, monospace; line-height: 1.2; overflow-x: auto; }
