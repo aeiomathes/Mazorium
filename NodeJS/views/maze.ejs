@@ -1,22 +1,61 @@
 <%- include('partials/head', { title: 'Your Maze' }) %>
     <main class="wide">
       <h1>A maze</h1>
-      <form method="get" action="/maze">
-        <label>Width <input type="number" name="width" min="1" max="100" value="<%= maze.width %>" /></label>
-        <label>Height <input type="number" name="height" min="1" max="100" value="<%= maze.height %>" /></label>
-        <label>Style
-          <select name="style">
-            <% for (const s of styles) { %><option value="<%= s.id %>" title="<%= s.blurb %>"<%= s.id === maze.style ? ' selected' : '' %>><%= s.label %></option><% } %>
-          </select>
-        </label>
-        <label>Seed (0 for random) <input type="number" name="seed" value="0" /></label>
-        <button type="submit">New maze</button>
+
+      <form id="toolbar" class="toolbar" method="get" action="/maze">
+        <!-- New maze: a split button. The main part makes a fresh random maze with the current
+             settings; the arrow opens the settings. -->
+        <div class="split menu-host">
+          <button type="submit" class="chip primary" id="new-maze" title="Make a new random maze with these settings"><span class="ico" aria-hidden="true">🧩</span> New maze</button>
+          <button type="button" class="chip primary arrow" id="new-menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="new-menu" title="Maze settings"><span aria-hidden="true">▾</span><span class="sr">Maze settings</span></button>
+          <div class="menu settings" id="new-menu" role="group" aria-label="Maze settings" hidden>
+            <label>Width <input type="number" name="width" min="1" max="100" value="<%= maze.width %>" /></label>
+            <label>Height <input type="number" name="height" min="1" max="100" value="<%= maze.height %>" /></label>
+            <label>Style
+              <select name="style">
+                <% for (const s of styles) { %><option value="<%= s.id %>" title="<%= s.blurb %>"<%= s.id === maze.style ? ' selected' : '' %>><%= s.label %></option><% } %>
+              </select>
+            </label>
+            <label>Seed <span class="dim">(0 = random)</span> <input type="number" name="seed" value="0" /></label>
+            <p class="menu-note">Same size, style and seed always make the same maze.</p>
+            <button type="submit" class="chip primary wide-btn">Generate</button>
+          </div>
+        </div>
+
+        <span class="divider" aria-hidden="true"></span>
+
+        <label class="chip select-chip" title="Change how the maze looks"><span class="ico" aria-hidden="true">🎨</span> <span class="lbl">Look</span> <select id="skin" aria-label="Look"></select></label>
+        <button type="button" class="chip" id="glide" aria-pressed="false" title="Arrow keys glide to the next junction (G). Shift flips it for one move."><span class="ico" aria-hidden="true">🛷</span> <span class="lbl">Glide</span> <kbd>G</kbd></button>
+        <button type="button" class="chip" id="fog" aria-pressed="false" title="Hide what you haven't seen yet (F)"><span class="ico" aria-hidden="true">🌫️</span> <span class="lbl">Fog</span> <kbd>F</kbd></button>
+        <button type="button" class="chip" id="droppings" aria-pressed="false" title="Leave a trail of mouse droppings (M)"><span class="ico" aria-hidden="true">🐭</span> <span class="lbl">Droppings</span> <kbd>M</kbd></button>
+
+        <span class="spacer"></span>
+
+        <button type="button" class="chip" id="pause" aria-pressed="false" title="Pause the timer and hide the maze (P)"><span class="ico" aria-hidden="true">⏸️</span> <span class="lbl">Pause</span> <kbd>P</kbd></button>
+
+        <div class="menu-host">
+          <button type="button" class="chip" id="help-menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="help-menu"><span class="ico" aria-hidden="true">❓</span> <span class="lbl">Help</span> <span aria-hidden="true">▾</span></button>
+          <div class="menu help-menu right" id="help-menu" hidden>
+            <a href="/help#play" target="_blank" rel="noopener">📖 How to play</a>
+            <a href="/help#options" target="_blank" rel="noopener">🎛️ What the options do</a>
+            <a href="/help#keys" target="_blank" rel="noopener">⌨️ Keyboard shortcuts</a>
+            <a href="/help#styles" target="_blank" rel="noopener">🌀 Maze styles</a>
+          </div>
+        </div>
       </form>
 
       <p id="hud" class="hud" aria-live="off"></p>
       <div class="sheet">
         <canvas id="maze-canvas" aria-label="Maze. Use the arrow keys to move."></canvas>
         <noscript><pre class="maze"><%= lines.join('\n') %></pre></noscript>
+        <div id="paused" class="paused" hidden>
+          <div class="paused-card">
+            <div class="paused-icon" aria-hidden="true">⏸️</div>
+            <h2>Paused</h2>
+            <p>The clock is stopped and the maze is hidden.</p>
+            <button type="button" id="resume">Resume <kbd>P</kbd></button>
+          </div>
+        </div>
         <div id="win" class="win" role="dialog" aria-labelledby="win-title" hidden>
           <h2 id="win-title">You escaped!</h2>
           <dl class="win-stats"></dl>
@@ -33,15 +72,9 @@
         <button type="button" id="zoom-fit" title="Fit whole maze (0)">Fit</button>
         <button type="button" id="zoom-in" title="Zoom in (+)">+</button>
       </div>
-      <div class="options">
-        <label class="toggle">Look <select id="skin"></select></label>
-        <label class="toggle"><input type="checkbox" id="glide" /> Glide to junctions <span class="dim">(G)</span></label>
-        <label class="toggle"><input type="checkbox" id="fog" /> Fog of war <span class="dim">(F)</span></label>
-        <label class="toggle"><input type="checkbox" id="droppings" /> Leave mouse droppings <span class="dim">(M)</span></label>
-      </div>
       <p id="status" class="status" aria-live="polite"></p>
 
-      <p class="hint">Arrow keys or WASD to move &middot; Glide (G) slides to the next junction, Shift flips it for one move &middot; click a visited cell to go back to it, click anywhere else for a hint &middot; +/&minus; or mouse wheel to zoom, 0 to fit</p>
+      <p class="hint">Arrow keys or WASD to move &middot; click a visited cell to go back to it, click anywhere else for a hint &middot; +/&minus; or mouse wheel to zoom &middot; <a href="/help" target="_blank" rel="noopener">full how-to</a></p>
       <p class="info">
         <%= styleLabel %> &middot; Seed <%= maze.seed %> &middot;
         <%= dfsSteps !== null ? `DFS solution: ${dfsSteps} steps` : 'No DFS solution' %> &middot;
@@ -49,6 +82,7 @@
       </p>
     </main>
     <script type="application/json" id="maze-data"><%- mazeJson %></script>
+    <script src="/toolbar.js"></script>
     <script src="/navigator.js"></script>
     <script src="/skins.js"></script>
     <script src="/game.js"></script>

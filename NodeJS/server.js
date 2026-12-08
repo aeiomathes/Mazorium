@@ -57,6 +57,11 @@ function createApp() {
     });
   });
 
+  // How-to page: what the options do, keyboard shortcuts, scoring
+  app.get('/help', (req, res) => {
+    res.render('help', { styles: STYLES });
+  });
+
   // JSON maze description (replaces the Mapi controller); also what a client-side navigator will consume
   app.get('/api/maze', (req, res) => {
     const maze = buildMaze(req.query, 100);

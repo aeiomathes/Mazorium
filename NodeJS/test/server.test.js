@@ -67,3 +67,22 @@ test('style param selects the carving algorithm; unknown falls back; default siz
   const bad = await (await fetch(base + '/api/maze?width=3&height=3&seed=2&style=bogus')).json();
   assert.equal(bad.style, 'classic');
 });
+
+test('GET /help renders the how-to with every style and the shortcuts', async () => {
+  const res = await fetch(base + '/help');
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /How to play Mazorium/);
+  assert.match(html, /Keyboard shortcuts/);
+  for (const label of ['Classic (original)', 'Winding (backtracker)', 'Bushy (Prim)', 'Unbiased (Wilson)']) {
+    assert.ok(html.includes(label), label);
+  }
+});
+
+test('the maze page has the toolbar controls and the help links', async () => {
+  const html = await (await fetch(base + '/maze?width=5&height=5&seed=3')).text();
+  for (const id of ['new-menu-btn', 'new-menu', 'glide', 'fog', 'droppings', 'pause', 'skin', 'help-menu-btn', 'resume']) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
+  assert.ok(html.includes('href="/help#keys"'));
+});

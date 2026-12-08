@@ -7,7 +7,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   // `optimal` is the length of the shortest route, in steps.
   function createGame(optimal) {
-    return { optimal, steps: 0, hints: 0, startedAt: null, finishedAt: null };
+    return { optimal, steps: 0, hints: 0, startedAt: null, finishedAt: null, pausedAt: null, pausedMs: 0 };
   }
 
   // The clock starts on the first move, not when the page loads.
@@ -27,9 +27,24 @@
     if (game.finishedAt === null) game.finishedAt = now;
   }
 
+  // Pausing freezes the clock. Time spent paused is subtracted from the total.
+  function pause(game, now) {
+    if (game.finishedAt !== null || game.pausedAt !== null) return;
+    game.pausedAt = now;
+  }
+
+  function resume(game, now) {
+    if (game.pausedAt === null) return;
+    if (game.startedAt !== null) game.pausedMs += Math.max(0, now - game.pausedAt);
+    game.pausedAt = null;
+  }
+
+  const isPaused = (game) => game.pausedAt !== null;
+
   function elapsed(game, now) {
     if (game.startedAt === null) return 0;
-    return Math.max(0, (game.finishedAt === null ? now : game.finishedAt) - game.startedAt);
+    const end = game.finishedAt !== null ? game.finishedAt : (game.pausedAt !== null ? game.pausedAt : now);
+    return Math.max(0, end - game.startedAt - game.pausedMs);
   }
 
   function formatTime(ms) {
@@ -65,5 +80,5 @@
     return { best, beat };
   }
 
-  return { createGame, move, useHint, finish, elapsed, formatTime, efficiency, bestKey, recordBest };
+  return { createGame, move, useHint, finish, pause, resume, isPaused, elapsed, formatTime, efficiency, bestKey, recordBest };
 });

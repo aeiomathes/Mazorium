@@ -36,6 +36,9 @@
   const hudEl = document.getElementById('hud');
   const winEl = document.getElementById('win');
   let hudTimer = 0;
+  let pauseQueued = false; // asked to pause mid-slide: take effect when the slide ends
+  const pauseBtn = document.getElementById('pause');
+  const pausedEl = document.getElementById('paused');
   let winTimer = 0;
   let pos = { x: data.start.x, y: data.start.y };
   let trail = [{ ...pos }]; // the "thread" from the start; backtracking unwinds it
@@ -63,8 +66,10 @@
   let visionKey = '';
   let fogOn = false;
   try { fogOn = localStorage.getItem('mazorium.fog') === '1'; } catch (e) { /* storage unavailable */ }
+  // The option chips are toggle buttons: aria-pressed carries their state (and styles them).
+  const syncToggle = (el, on) => { if (el) el.setAttribute('aria-pressed', String(on)); };
   const fogBox = document.getElementById('fog');
-  if (fogBox) fogBox.checked = fogOn;
+  syncToggle(fogBox, fogOn);
   const walked = new Map(); // every edge ever crossed (a→b), so abandoned branches stay drawn
   const visited = new Set([data.start.x + ',' + data.start.y]); // every cell ever reached
   const droppings = new Set(); // "x,y" of cells where droppings were left
@@ -73,7 +78,7 @@
   let glideOn = true;
   try { glideOn = localStorage.getItem('mazorium.glide') !== '0'; } catch (e) { /* storage unavailable */ }
   const glideBox = document.getElementById('glide');
-  if (glideBox) glideBox.checked = glideOn;
+  syncToggle(glideBox, glideOn);
   let skin = SKINS[DEFAULT_SKIN];
   let skinId = DEFAULT_SKIN;
   try { const saved = localStorage.getItem('mazorium.skin'); if (SKINS[saved]) { skinId = saved; skin = SKINS[saved]; } } catch (e) { /* storage unavailable */ }
@@ -82,7 +87,7 @@
   if (skinSelect) skinSelect.value = skinId;
   const droppingsBox = document.getElementById('droppings');
   try { leaveDroppings = localStorage.getItem('mazorium.droppings') === '1'; } catch (e) { /* storage unavailable */ }
-  if (droppingsBox) droppingsBox.checked = leaveDroppings;
+  syncToggle(droppingsBox, leaveDroppings);
 
   // --- deterministic pseudo-randomness so redraws are stable ---------------
   function hash(a, b, c) {
@@ -521,7 +526,7 @@
 
   function setDroppings(on) {
     leaveDroppings = on;
-    if (droppingsBox) droppingsBox.checked = on;
+    syncToggle(droppingsBox, on);
     try { localStorage.setItem('mazorium.droppings', on ? '1' : '0'); } catch (e) { /* ignore */ }
     if (on && !anim) drop({ x: Math.round(pos.x), y: Math.round(pos.y) });
     requestFrame();
@@ -549,13 +554,13 @@
 
   function setGlide(on) {
     glideOn = on;
-    if (glideBox) glideBox.checked = on;
+    syncToggle(glideBox, on);
     try { localStorage.setItem('mazorium.glide', on ? '1' : '0'); } catch (e) { /* ignore */ }
   }
 
   function setFog(on) {
     fogOn = on;
-    if (fogBox) fogBox.checked = on;
+    syncToggle(fogBox, on);
     try { localStorage.setItem('mazorium.fog', on ? '1' : '0'); } catch (e) { /* ignore */ }
     if (on) snapFog();
     requestFrame();
@@ -597,6 +602,24 @@
     clearInterval(hudTimer);
     hudTimer = 0;
     renderHud();
+  }
+
+  function setPaused(on) {
+    if (won) return;
+    if (!on && pauseQueued) { pauseQueued = false; return; } // cancel a pause that was waiting on a slide
+    if (G.isPaused(game) === on) return;
+    if (on && anim) { pauseQueued = true; return; } // let the slide finish first
+    const now = performance.now();
+    on ? G.pause(game, now) : G.resume(game, now);
+    if (pausedEl) pausedEl.hidden = !on;
+    if (pauseBtn) {
+      syncToggle(pauseBtn, on);
+      pauseBtn.querySelector('.ico').textContent = on ? '▶️' : '⏸️';
+      pauseBtn.querySelector('.lbl').textContent = on ? 'Resume' : 'Pause';
+    }
+    renderHud();
+    if (on) { const r = document.getElementById('resume'); if (r) r.focus(); }
+    else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
 
   function win() {
@@ -650,6 +673,8 @@
     hideWin();
     fireworks.stop();
     won = false;
+    pauseQueued = false;
+    if (G.isPaused(game)) { if (pausedEl) pausedEl.hidden = true; }
     anim = null;
     pos = { x: data.start.x, y: data.start.y };
     trail = [{ ...pos }];
@@ -671,7 +696,7 @@
   }
 
   function begin(path) {
-    if (!path.length || won) return;
+    if (!path.length || won || G.isPaused(game)) return;
     const stepMs = path.length > 20 ? Math.max(16, 1400 / path.length) : STEP_MS;
     anim = { from: { ...pos }, path, pushed: 0, t0: performance.now(), stepMs };
     requestFrame();
@@ -685,6 +710,7 @@
       pos = { ...a.path[a.path.length - 1] };
       anim = null;
       if (atExit() && !won) win();
+      else if (pauseQueued) { pauseQueued = false; setPaused(true); }
       return;
     }
     const from = idx === 0 ? a.from : a.path[idx - 1];
@@ -752,11 +778,12 @@
     if (e.key === 'f' || e.key === 'F') return void (e.preventDefault(), setFog(!fogOn));
     if (e.key === 'g' || e.key === 'G') return void (e.preventDefault(), setGlide(!glideOn));
     if (e.key === 'm' || e.key === 'M') return void (e.preventDefault(), setDroppings(!leaveDroppings));
+    if (e.key === 'p' || e.key === 'P') return void (e.preventDefault(), setPaused(!G.isPaused(game) && !pauseQueued));
     if (e.key === '0') return void (e.preventDefault(), zoomFit());
     const dir = KEYS[e.key] || KEYS[e.key.toLowerCase()];
     if (!dir) return;
     e.preventDefault();
-    if (anim) return;
+    if (anim || G.isPaused(game)) return;
     // Gliding runs to the next junction, dead end or exit; otherwise one step. Shift flips the mode.
     const path = glideOn !== e.shiftKey ? slide(grid, pos, dir, end) : [step(grid, pos, dir)].filter(Boolean);
     begin(path);
@@ -765,7 +792,7 @@
   // Click a visited cell to walk back to it; click anywhere else for a hint (follow the
   // correct route to the exit as far as the next decision point).
   canvas.addEventListener('click', (e) => {
-    if (anim) return;
+    if (anim || G.isPaused(game)) return;
     const rect = canvas.getBoundingClientRect();
     const wx = (e.clientX - rect.left) * (vw / rect.width) + ox;
     const wy = (e.clientY - rect.top) * (vh / rect.height) + oy;
@@ -794,17 +821,20 @@
   }
 
   if (fogBox) {
-    fogBox.addEventListener('change', () => { setFog(fogBox.checked); fogBox.blur(); });
+    fogBox.addEventListener('click', () => { setFog(!fogOn); fogBox.blur(); });
   }
   if (skinSelect) {
     skinSelect.addEventListener('change', () => { setSkin(skinSelect.value); skinSelect.blur(); });
   }
   if (glideBox) {
-    glideBox.addEventListener('change', () => { setGlide(glideBox.checked); glideBox.blur(); });
+    glideBox.addEventListener('click', () => { setGlide(!glideOn); glideBox.blur(); });
   }
   if (droppingsBox) {
-    droppingsBox.addEventListener('change', () => { setDroppings(droppingsBox.checked); droppingsBox.blur(); });
+    droppingsBox.addEventListener('click', () => { setDroppings(!leaveDroppings); droppingsBox.blur(); });
   }
+  if (pauseBtn) pauseBtn.addEventListener('click', () => { setPaused(!G.isPaused(game) && !pauseQueued); pauseBtn.blur(); });
+  const resumeBtn = document.getElementById('resume');
+  if (resumeBtn) resumeBtn.addEventListener('click', () => setPaused(false));
 
   const againBtn = document.getElementById('win-again');
   if (againBtn) againBtn.addEventListener('click', restart);
