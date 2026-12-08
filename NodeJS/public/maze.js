@@ -43,6 +43,7 @@
   try { fogOn = localStorage.getItem('mazorium.fog') === '1'; } catch (e) { /* storage unavailable */ }
   const fogBox = document.getElementById('fog');
   if (fogBox) fogBox.checked = fogOn;
+  const walked = new Map(); // every edge ever crossed (a→b), so abandoned branches stay drawn
   const visited = new Set([data.start.x + ',' + data.start.y]); // every cell ever reached
   const droppings = new Set(); // "x,y" of cells where droppings were left
   let leaveDroppings = false;
@@ -321,19 +322,40 @@
     ctx.restore();
   }
 
+  // Ground already covered: a thin, faded slate-ink line, so dead ends you left behind
+  // read as "tried that" while the live thread stays bold and red.
+  function drawExplored() {
+    if (!walked.size) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(48,68,102,0.75)';
+    ctx.lineWidth = Math.max(1.3, cs * 0.065);
+    ctx.lineCap = 'round';
+    ctx.setLineDash([cs * 0.22, cs * 0.1]);
+    ctx.beginPath();
+    for (const [a, b] of walked.values()) {
+      const p = center(a), q = center(b);
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawThread() {
     const pts = trail.map(center);
     if (anim) pts.push(center(pos));
     else if (trail.length && (pts.at(-1).x !== center(pos).x || pts.at(-1).y !== center(pos).y)) pts.push(center(pos));
     if (pts.length < 2) return;
     ctx.save();
-    ctx.strokeStyle = 'rgba(139,30,30,0.45)';
-    ctx.lineWidth = Math.max(1.5, cs * 0.09);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.setLineDash([cs * 0.16, cs * 0.14]);
     ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.strokeStyle = 'rgba(244,232,205,0.7)'; // pale halo lifts it off the map and the faded trace
+    ctx.lineWidth = Math.max(2.5, cs * 0.17);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(160,28,28,0.9)';
+    ctx.lineWidth = Math.max(1.5, cs * 0.1);
     ctx.stroke();
     ctx.restore();
   }
@@ -364,6 +386,7 @@
     drawDroppingsShade();
     drawWalls();
     drawDroppings();
+    drawExplored();
     drawThread();
     drawFog();
     drawMarks();
@@ -397,6 +420,11 @@
   function pushTrail(cell) {
     visited.add(cell.x + ',' + cell.y);
     drop(cell);
+    const last = trail[trail.length - 1];
+    if (last && (last.x !== cell.x || last.y !== cell.y)) {
+      const a = last.x + ',' + last.y, b = cell.x + ',' + cell.y;
+      walked.set(a < b ? a + '|' + b : b + '|' + a, [{ x: last.x, y: last.y }, { x: cell.x, y: cell.y }]);
+    }
     const prev = trail[trail.length - 2];
     if (prev && prev.x === cell.x && prev.y === cell.y) trail.pop(); // walked back: wind the thread in
     else trail.push({ ...cell });
