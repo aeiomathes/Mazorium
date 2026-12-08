@@ -688,7 +688,6 @@
     if (game.steps === game.optimal && game.hints === 0) notes.push('A perfect run: straight to the exit.');
     if (rec && rec.beat.time) notes.push('New best time!');
     if (rec && rec.beat.steps) notes.push('New fewest steps!');
-    if (rec && rec.beat.first) notes.push('First finish of this maze. Come back and beat it.');
     winEl.querySelector('.win-note').textContent = notes.join(' ');
     const q = new URLSearchParams({ width: width, height: height, style: data.style });
     winEl.querySelector('#win-new').href = '/maze?' + q;
