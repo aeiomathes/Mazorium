@@ -13,9 +13,20 @@
         <button type="submit">New maze</button>
       </form>
 
+      <p id="hud" class="hud" aria-live="off"></p>
       <div class="sheet">
         <canvas id="maze-canvas" aria-label="Maze. Use the arrow keys to move."></canvas>
         <noscript><pre class="maze"><%= lines.join('\n') %></pre></noscript>
+        <div id="win" class="win" role="dialog" aria-labelledby="win-title" hidden>
+          <h2 id="win-title">You escaped!</h2>
+          <dl class="win-stats"></dl>
+          <p class="win-note"></p>
+          <div class="win-buttons">
+            <button type="button" id="win-again">Play this maze again</button>
+            <a id="win-new" class="btn" href="/maze">New maze</a>
+            <button type="button" id="win-close">Admire the maze</button>
+          </div>
+        </div>
       </div>
       <div class="zoom" role="group" aria-label="Zoom">
         <button type="button" id="zoom-out" title="Zoom out (-)">&minus;</button>
@@ -40,5 +51,7 @@
     <script type="application/json" id="maze-data"><%- mazeJson %></script>
     <script src="/navigator.js"></script>
     <script src="/skins.js"></script>
+    <script src="/game.js"></script>
+    <script src="/fireworks.js"></script>
     <script src="/maze.js"></script>
 <%- include('partials/foot') %>

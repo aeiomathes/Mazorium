@@ -11,12 +11,32 @@
   const grid = createGrid(width, height, data.passages);
   const end = data.end;
 
+  const G = window.MazeGame;
   const { SKINS, ORDER: SKIN_ORDER, DEFAULT: DEFAULT_SKIN } = window.MazeSkins;
   const STEP_MS = 70;
   const VISION = 8; // how far you can see down a straight corridor, in cells
   const FOG_REMEMBERED = 0.45; // veil over cells seen earlier but not in view now
 
   // --- state -------------------------------------------------------------
+  let game = G.createGame((route(grid, data.start, end) || []).length);
+  let won = false;
+  const fireworks = window.MazeFireworks.create();
+  // Fireworks get their own full-window canvas, so they burst across the whole page, not just the map.
+  const fx = document.createElement('canvas');
+  fx.className = 'fx';
+  document.body.appendChild(fx);
+  const fxCtx = fx.getContext('2d');
+  function sizeFx() {
+    const dpr = window.devicePixelRatio || 1;
+    fx.width = Math.round(window.innerWidth * dpr);
+    fx.height = Math.round(window.innerHeight * dpr);
+    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fireworks.resize(window.innerWidth, window.innerHeight);
+  }
+  const hudEl = document.getElementById('hud');
+  const winEl = document.getElementById('win');
+  let hudTimer = 0;
+  let winTimer = 0;
   let pos = { x: data.start.x, y: data.start.y };
   let trail = [{ ...pos }]; // the "thread" from the start; backtracking unwinds it
   let anim = null;
@@ -535,6 +555,8 @@
   }
 
   function pushTrail(cell) {
+    G.move(game, 1, performance.now());
+    startHud();
     visited.add(cell.x + ',' + cell.y);
     drop(cell);
     const last = trail[trail.length - 1];
@@ -551,15 +573,100 @@
     return pos.x === end.x && pos.y === end.y;
   }
 
-  function updateStatus() {
-    statusEl.textContent = atExit() ? 'You found the way out!' : '';
+  // --- the game layer: heads-up display, winning, restarting ------------------------
+  function renderHud() {
+    if (!hudEl) return;
+    const t = G.formatTime(G.elapsed(game, performance.now()));
+    hudEl.textContent = `Time ${t}  ·  Steps ${game.steps}  ·  Hints ${game.hints}`;
+  }
+
+  function startHud() {
+    if (hudTimer || won) return;
+    hudTimer = setInterval(renderHud, 100);
+    renderHud();
+  }
+
+  function stopHud() {
+    clearInterval(hudTimer);
+    hudTimer = 0;
+    renderHud();
+  }
+
+  function win() {
+    won = true;
+    G.finish(game, performance.now());
+    stopHud();
+    setZoom(1); // pull back so the whole maze is on show behind the celebration
+    sizeFx();
+    fireworks.start(skin.firework, window.innerWidth, window.innerHeight);
+    let rec = null;
+    try { rec = G.recordBest(localStorage, G.bestKey(data), game); } catch (e) { /* storage unavailable */ }
+    showWin(rec);
+    requestFrame();
+  }
+
+  function showWin(rec) {
+    if (!winEl) return;
+    const rows = [
+      ['Time', G.formatTime(G.elapsed(game, 0))],
+      ['Steps', `${game.steps} (shortest route: ${game.optimal})`],
+      ['Hints used', String(game.hints)],
+      ['Efficiency', G.efficiency(game) + '%'],
+    ];
+    if (rec && !rec.beat.first) rows.push(['Best', `${G.formatTime(rec.best.time)} · ${rec.best.steps} steps`]);
+    winEl.querySelector('.win-stats').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    const notes = [];
+    if (game.steps === game.optimal && game.hints === 0) notes.push('A perfect run: straight to the exit.');
+    if (rec && rec.beat.time) notes.push('New best time!');
+    if (rec && rec.beat.steps) notes.push('New fewest steps!');
+    if (rec && rec.beat.first) notes.push('First finish of this maze. Come back and beat it.');
+    winEl.querySelector('.win-note').textContent = notes.join(' ');
+    const q = new URLSearchParams({ width: width, height: height, style: data.style });
+    winEl.querySelector('#win-new').href = '/maze?' + q;
+    clearTimeout(winTimer);
+    winTimer = setTimeout(() => {
+      winEl.hidden = false;
+      winEl.classList.add('show');
+      winEl.querySelector('#win-again').focus();
+    }, 2400);
+  }
+
+  function hideWin() {
+    clearTimeout(winTimer);
+    if (!winEl) return;
+    winEl.classList.remove('show');
+    winEl.hidden = true;
+  }
+
+  // Start over on the same maze: same walls, a clean run.
+  function restart() {
+    hideWin();
+    fireworks.stop();
+    won = false;
+    anim = null;
+    pos = { x: data.start.x, y: data.start.y };
+    trail = [{ ...pos }];
+    cam = { x: pos.x, y: pos.y };
+    visited.clear();
+    visited.add(pos.x + ',' + pos.y);
+    walked.clear();
+    droppings.clear();
+    seenCells.fill(0);
+    fogTarget.fill(1);
+    fogNow.fill(1);
+    visionKey = '';
+    game = G.createGame(game.optimal);
+    updateVision(true);
+    if (fogOn) snapFog();
+    if (leaveDroppings) drop(pos);
+    stopHud();
+    requestFrame();
   }
 
   function begin(path) {
-    if (!path.length) return;
+    if (!path.length || won) return;
     const stepMs = path.length > 20 ? Math.max(16, 1400 / path.length) : STEP_MS;
     anim = { from: { ...pos }, path, pushed: 0, t0: performance.now(), stepMs };
-    statusEl.textContent = '';
     requestFrame();
   }
 
@@ -570,7 +677,7 @@
     if (idx >= a.path.length) {
       pos = { ...a.path[a.path.length - 1] };
       anim = null;
-      updateStatus();
+      if (atExit() && !won) win();
       return;
     }
     const from = idx === 0 ? a.from : a.path[idx - 1];
@@ -607,8 +714,11 @@
     if (anim) advanceAnim(now);
     updateVision(false);
     const settled = smooth(dt) & smoothFog(dt);
+    if (fireworks.active()) fireworks.update(dt);
     draw();
-    if (anim || !settled) requestFrame();
+    fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    if (fireworks.active()) fireworks.draw(fxCtx, true);
+    if (anim || !settled || fireworks.active()) requestFrame();
   }
 
   const ZOOM_STEP = 1.25;
@@ -658,7 +768,12 @@
     const here = { x: Math.round(pos.x), y: Math.round(pos.y) };
     if (cx === here.x && cy === here.y) return;
     if (visited.has(cx + ',' + cy)) begin(route(grid, here, { x: cx, y: cy }) || []);
-    else begin(hint(grid, here, end));
+    else {
+      const h = hint(grid, here, end);
+      if (h.length) G.useHint(game, performance.now());
+      begin(h);
+      startHud();
+    }
   });
 
   canvas.addEventListener('wheel', (e) => {
@@ -684,11 +799,18 @@
     droppingsBox.addEventListener('change', () => { setDroppings(droppingsBox.checked); droppingsBox.blur(); });
   }
 
+  const againBtn = document.getElementById('win-again');
+  if (againBtn) againBtn.addEventListener('click', restart);
+  const closeBtn = document.getElementById('win-close');
+  if (closeBtn) closeBtn.addEventListener('click', hideWin);
+
   window.addEventListener('resize', () => {
     layout();
+    sizeFx();
     requestFrame();
   });
 
+  renderHud();
   tintFog();
   document.body.dataset.skin = skinId;
   layout();
