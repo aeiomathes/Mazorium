@@ -1,0 +1,15 @@
+# Goes in /opt/caddy-sites/naturalpuzzles.caddy on the server. The shared Caddy
+# (TradingAgents stack) imports /etc/caddy/sites/*.caddy and fetches the certificate itself.
+naturalpuzzles.com {
+	encode zstd gzip
+	reverse_proxy mazorium-web:3000
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}
+
+# Optional: once www.naturalpuzzles.com has a DNS record too, uncomment to redirect it.
+# www.naturalpuzzles.com {
+# 	redir https://naturalpuzzles.com{uri} permanent
+# }
