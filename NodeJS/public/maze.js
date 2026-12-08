@@ -582,6 +582,9 @@
     G.move(game, 1, performance.now());
     startHud();
     visited.add(cell.x + ',' + cell.y);
+    // Fast slides can skip rendered frames, so note what every cell passed through could see.
+    for (const c of visible(grid, cell, VISION)) seenCells[(c.y - 1) * width + (c.x - 1)] = 1;
+    visionKey = null;
     drop(cell);
     const last = trail[trail.length - 1];
     if (last && (last.x !== cell.x || last.y !== cell.y)) {
