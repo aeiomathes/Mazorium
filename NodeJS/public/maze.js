@@ -582,6 +582,9 @@
     G.move(game, 1, performance.now());
     startHud();
     visited.add(cell.x + ',' + cell.y);
+    // Fast slides can skip rendered frames, so note what every cell passed through could see.
+    for (const c of visible(grid, cell, VISION)) seenCells[(c.y - 1) * width + (c.x - 1)] = 1;
+    visionKey = null;
     drop(cell);
     const last = trail[trail.length - 1];
     if (last && (last.x !== cell.x || last.y !== cell.y)) {
@@ -685,7 +688,6 @@
     if (game.steps === game.optimal && game.hints === 0) notes.push('A perfect run: straight to the exit.');
     if (rec && rec.beat.time) notes.push('New best time!');
     if (rec && rec.beat.steps) notes.push('New fewest steps!');
-    if (rec && rec.beat.first) notes.push('First finish of this maze. Come back and beat it.');
     winEl.querySelector('.win-note').textContent = notes.join(' ');
     const q = new URLSearchParams({ width: width, height: height, style: data.style });
     winEl.querySelector('#win-new').href = '/maze?' + q;
