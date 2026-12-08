@@ -905,7 +905,33 @@
 
   // Click a visited cell to walk back to it; click anywhere else for a hint (follow the
   // correct route to the exit as far as the next decision point).
+  // A double click or double tap pauses (and resumes). The single-click action waits a moment
+  // to see whether a second click is coming, so the first half of a double tap isn't a hint.
+  const DOUBLE_MS = 280;
+  let lastTap = null, tapTimer = 0;
+  function isDouble(e) {
+    const now = performance.now();
+    const dbl = lastTap && now - lastTap.t < DOUBLE_MS && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40;
+    lastTap = dbl ? null : { t: now, x: e.clientX, y: e.clientY };
+    return !!dbl;
+  }
   canvas.addEventListener('click', (e) => {
+    if (DEMO) return void tapAt(e); // the scripted tour clicks quickly and never pauses this way
+    if (isDouble(e)) {
+      clearTimeout(tapTimer);
+      setPaused(!G.isPaused(game) && !pauseQueued);
+      return;
+    }
+    const pt = { clientX: e.clientX, clientY: e.clientY };
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => tapAt(pt), DOUBLE_MS);
+  });
+  if (pausedEl) pausedEl.addEventListener('click', (e) => {
+    if (e.target.closest('button') || DEMO) return;
+    if (isDouble(e)) setPaused(false);
+  });
+
+  function tapAt(e) {
     if (anim || G.isPaused(game)) return;
     const rect = canvas.getBoundingClientRect();
     const wx = (e.clientX - rect.left) * (vw / rect.width) + ox;
@@ -922,7 +948,7 @@
       begin(h);
       startHud();
     }
-  });
+  }
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
