@@ -29,8 +29,11 @@
         <button type="button" class="chip" id="fog" aria-pressed="false" title="Hide what you haven't seen yet (F)"><span class="ico" aria-hidden="true">☁️</span> <span class="lbl">Fog</span> <kbd>F</kbd></button>
         <button type="button" class="chip" id="droppings" aria-pressed="false" title="Leave a trail of mouse droppings (M)"><span class="ico" aria-hidden="true">🐭</span> <span class="lbl">Droppings</span> <kbd>M</kbd></button>
 
+        <button type="button" class="chip" id="pad" aria-pressed="false" title="Show on-screen direction buttons"><span class="ico" aria-hidden="true">🎮</span> <span class="lbl">Buttons</span></button>
+
         <span class="spacer"></span>
 
+        <button type="button" class="chip" id="maximize" aria-pressed="false" title="Make the maze as big as the screen allows (X)"><span class="ico" aria-hidden="true">⛶</span> <span class="lbl">Maximize</span> <kbd>X</kbd></button>
         <button type="button" class="chip" id="pause" aria-pressed="false" title="Pause the timer and hide the maze (P)"><span class="ico" aria-hidden="true">⏸️</span> <span class="lbl">Pause</span> <kbd>P</kbd></button>
 
         <div class="menu-host">
@@ -68,6 +71,12 @@
             <button type="button" id="win-close">Admire the maze</button>
           </div>
         </div>
+      </div>
+      <div id="dpad" class="dpad" role="group" aria-label="Move" hidden>
+        <button type="button" data-dir="up" aria-label="Up">▲</button>
+        <button type="button" data-dir="left" aria-label="Left">◀</button>
+        <button type="button" data-dir="down" aria-label="Down">▼</button>
+        <button type="button" data-dir="right" aria-label="Right">▶</button>
       </div>
       <div class="zoom" role="group" aria-label="Zoom">
         <button type="button" id="zoom-out" title="Zoom out (-)">&minus;</button>

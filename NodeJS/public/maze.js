@@ -103,8 +103,16 @@
 
   // --- layout --------------------------------------------------------------
   function layout() {
-    const availW = Math.min(window.innerWidth - 48, 960);
-    const availH = Math.max(window.innerHeight - 280, 240);
+    let availW = Math.min(window.innerWidth - 48, 960);
+    let availH = Math.max(window.innerHeight - 280, 240);
+    if (document.body.classList.contains('max')) {
+      // Maximized: use everything below the toolbar and above the direction pad.
+      const padH = padOn && dpad ? dpad.offsetHeight + 8 : 0;
+      const top = canvas.parentElement.getBoundingClientRect().top + window.scrollY;
+      availW = window.innerWidth - 12;
+      availH = Math.max(window.innerHeight - top - padH - 12, 160);
+      availW = Math.max(availW, 160);
+    }
     // At zoom 1 the whole maze (plus margin) exactly fills the viewport.
     baseCs = Math.min(availW / (width + 1.8), availH / (height + 1.8), 44);
     vw = Math.round(width * baseCs + baseCs * 0.9 * 2);
@@ -805,15 +813,80 @@
     if (e.key === 'g' || e.key === 'G') return void (e.preventDefault(), setGlide(!glideOn));
     if (e.key === 'm' || e.key === 'M') return void (e.preventDefault(), setDroppings(!leaveDroppings));
     if (e.key === 'p' || e.key === 'P') return void (e.preventDefault(), setPaused(!G.isPaused(game) && !pauseQueued));
+    if (e.key === 'x' || e.key === 'X') return void (e.preventDefault(), setMax(!maxOn));
     if (e.key === '0') return void (e.preventDefault(), zoomFit());
     const dir = KEYS[e.key] || KEYS[e.key.toLowerCase()];
     if (!dir) return;
     e.preventDefault();
-    if (anim || G.isPaused(game)) return;
-    // Gliding runs to the next junction, dead end or exit; otherwise one step. Shift flips the mode.
-    const path = glideOn !== e.shiftKey ? slide(grid, pos, dir, end) : [step(grid, pos, dir)].filter(Boolean);
-    begin(path);
+    move(dir, e.shiftKey);
   });
+
+  // Gliding runs to the next junction, dead end or exit; otherwise one step. Shift flips the mode.
+  function move(dir, flip) {
+    if (anim || G.isPaused(game)) return;
+    const path = glideOn !== !!flip ? slide(grid, pos, dir, end) : [step(grid, pos, dir)].filter(Boolean);
+    begin(path);
+  }
+
+  // Swipe on the maze to move; a short tap is still a click (hint / walk back).
+  let touch = null;
+  canvas.addEventListener('touchstart', (e) => {
+    touch = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  canvas.addEventListener('touchend', (e) => {
+    if (!touch) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+    touch = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; // a tap
+    e.preventDefault(); // swallow the click that would follow
+    move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), false);
+  }, { passive: false });
+
+  // On-screen direction pad.
+  const dpad = document.getElementById('dpad');
+  const padBox = document.getElementById('pad');
+  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  let padOn = coarse;
+  try { const s = storage.getItem('mazorium.pad'); if (s !== null) padOn = s === '1'; } catch (e) { /* storage unavailable */ }
+  function setPad(on) {
+    padOn = on;
+    if (dpad) dpad.hidden = !on || DEMO;
+    syncToggle(padBox, on);
+    try { storage.setItem('mazorium.pad', on ? '1' : '0'); } catch (e) { /* ignore */ }
+    layout(); requestFrame();
+  }
+  if (dpad) {
+    dpad.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('button[data-dir]');
+      if (!b) return;
+      e.preventDefault();
+      move(b.dataset.dir, false);
+    });
+    dpad.addEventListener('click', (e) => { // keyboard activation of a focused button
+      const b = e.target.closest('button[data-dir]');
+      if (b && e.detail === 0) move(b.dataset.dir, false);
+    });
+  }
+  if (padBox) padBox.addEventListener('click', () => { setPad(!padOn); padBox.blur(); });
+
+  // Maximize: hide the page furniture and size the maze to the screen.
+  const maxBox = document.getElementById('maximize');
+  let maxOn = false;
+  function setMax(on) {
+    maxOn = on;
+    document.body.classList.toggle('max', on);
+    syncToggle(maxBox, on);
+    try {
+      if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+      else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    } catch (e) { /* fullscreen unavailable */ }
+    window.scrollTo(0, 0);
+    layout(); sizeFx(); requestFrame();
+  }
+  if (maxBox) maxBox.addEventListener('click', () => { setMax(!maxOn); maxBox.blur(); });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && maxOn) setMax(false); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { layout(); sizeFx(); requestFrame(); }, 200));
 
   // Click a visited cell to walk back to it; click anywhere else for a hint (follow the
   // correct route to the exit as far as the next decision point).
@@ -888,6 +961,8 @@
       },
     };
   }
+  if (dpad) dpad.hidden = !padOn || DEMO;
+  syncToggle(padBox, padOn);
   tintFog();
   document.body.dataset.skin = skinId;
   applyUi();
