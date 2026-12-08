@@ -31,8 +31,9 @@ site file. CI publishes the image to `ghcr.io/aeiomathes/mazorium` whenever `mas
    sudo docker exec <caddy-container> caddy reload --config /etc/caddy/Caddyfile
    ```
 
-DNS for `naturalpuzzles.com` must already point at the server; Caddy then gets the
-certificate on its own. Check `https://naturalpuzzles.com/healthz`.
+DNS for `naturalpuzzles.com` and `www.naturalpuzzles.com` must already point at the server
+(both do); Caddy then gets the certificates on its own. An `api.naturalpuzzles.com` record is
+not used: the app serves its JSON API at `/api/maze` on the main domain. Check `https://naturalpuzzles.com/healthz`.
 
 ## Updating
 

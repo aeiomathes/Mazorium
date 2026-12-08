@@ -9,7 +9,7 @@ naturalpuzzles.com {
 	}
 }
 
-# Optional: once www.naturalpuzzles.com has a DNS record too, uncomment to redirect it.
-# www.naturalpuzzles.com {
-# 	redir https://naturalpuzzles.com{uri} permanent
-# }
+# www has its own DNS record, so send it to the bare domain.
+www.naturalpuzzles.com {
+	redir https://naturalpuzzles.com{uri} permanent
+}
