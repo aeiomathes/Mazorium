@@ -11,7 +11,7 @@
   const grid = createGrid(width, height, data.passages);
   const end = data.end;
 
-  const INK = '#2a1a0c';
+  const { SKINS, ORDER: SKIN_ORDER, DEFAULT: DEFAULT_SKIN } = window.MazeSkins;
   const STEP_MS = 70;
   const VISION = 8; // how far you can see down a straight corridor, in cells
   const FOG_REMEMBERED = 0.45; // veil over cells seen earlier but not in view now
@@ -37,7 +37,9 @@
   fogCanvas.height = height;
   const fogCtx = fogCanvas.getContext('2d');
   const fogImage = fogCtx.createImageData(width, height);
-  for (let i = 0; i < width * height; i++) { fogImage.data[i * 4] = 40; fogImage.data[i * 4 + 1] = 28; fogImage.data[i * 4 + 2] = 17; }
+  function tintFog() {
+    for (let i = 0; i < width * height; i++) { fogImage.data[i * 4] = skin.fog[0]; fogImage.data[i * 4 + 1] = skin.fog[1]; fogImage.data[i * 4 + 2] = skin.fog[2]; }
+  }
   let visionKey = '';
   let fogOn = false;
   try { fogOn = localStorage.getItem('mazorium.fog') === '1'; } catch (e) { /* storage unavailable */ }
@@ -52,6 +54,12 @@
   try { glideOn = localStorage.getItem('mazorium.glide') !== '0'; } catch (e) { /* storage unavailable */ }
   const glideBox = document.getElementById('glide');
   if (glideBox) glideBox.checked = glideOn;
+  let skin = SKINS[DEFAULT_SKIN];
+  let skinId = DEFAULT_SKIN;
+  try { const saved = localStorage.getItem('mazorium.skin'); if (SKINS[saved]) { skinId = saved; skin = SKINS[saved]; } } catch (e) { /* storage unavailable */ }
+  const skinSelect = document.getElementById('skin');
+  if (skinSelect) for (const id of SKIN_ORDER) skinSelect.add(new Option(SKINS[id].label, id));
+  if (skinSelect) skinSelect.value = skinId;
   const droppingsBox = document.getElementById('droppings');
   try { leaveDroppings = localStorage.getItem('mazorium.droppings') === '1'; } catch (e) { /* storage unavailable */ }
   if (droppingsBox) droppingsBox.checked = leaveDroppings;
@@ -97,16 +105,21 @@
     oy = worldH <= vh ? (worldH - vh) / 2 : Math.max(0, Math.min(cy - vh / 2, worldH - vh));
   }
 
-  // --- parchment -------------------------------------------------------------
+  // --- backgrounds ---------------------------------------------------------------
   function makePaper(w, h, dpr) {
     const c = document.createElement('canvas');
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
     const g = c.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    g.fillStyle = '#efdfb5';
+    g.fillStyle = skin.paper;
     g.fillRect(0, 0, w, h);
+    (TEXTURES[skin.texture] || TEXTURES.parchment)(g, w, h);
+    return c;
+  }
+
+  const TEXTURES = {
+    parchment(g, w, h) {
 
     // Soft mottling: big faint blotches
     for (let i = 0; i < 40; i++) {
@@ -142,21 +155,97 @@
     vg.addColorStop(1, 'rgba(120,70,20,0.45)');
     g.fillStyle = vg;
     g.fillRect(0, 0, w, h);
-    return c;
-  }
+    },
+
+    neon(g, w, h) {
+      const glow = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
+      glow.addColorStop(0, 'rgba(60,20,110,0.35)');
+      glow.addColorStop(1, 'rgba(0,0,0,0.6)');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(61,245,255,0.05)';
+      g.lineWidth = 1;
+      g.beginPath();
+      for (let x = 0; x < w; x += 28) { g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); }
+      for (let y = 0; y < h; y += 28) { g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); }
+      g.stroke();
+    },
+
+    blueprint(g, w, h) {
+      const glow = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
+      glow.addColorStop(0, 'rgba(60,130,210,0.35)');
+      glow.addColorStop(1, 'rgba(5,20,60,0.5)');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, w, h);
+      for (const [step, alpha] of [[12, 0.09], [60, 0.2]]) {
+        g.strokeStyle = `rgba(200,225,255,${alpha})`;
+        g.lineWidth = 1;
+        g.beginPath();
+        for (let x = 0; x < w; x += step) { g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); }
+        for (let y = 0; y < h; y += step) { g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); }
+        g.stroke();
+      }
+    },
+
+    chalk(g, w, h) {
+      for (let i = 0; i < 30; i++) { // dusty smudges where the board was wiped
+        const x = hash(i, 1, 201) * w, y = hash(i, 2, 201) * h, r = (0.08 + hash(i, 3, 201) * 0.22) * Math.max(w, h);
+        const grad = g.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, 'rgba(255,255,255,0.05)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, w, h);
+      }
+      for (let i = 0; i < (w * h) / 300; i++) {
+        g.fillStyle = `rgba(255,255,255,${0.02 + hash(i, 5, 202) * 0.05})`;
+        g.fillRect(hash(i, 7, 202) * w, hash(i, 8, 202) * h, 1, 1);
+      }
+      const vg = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.4, w / 2, h / 2, Math.max(w, h) * 0.75);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.4)');
+      g.fillStyle = vg;
+      g.fillRect(0, 0, w, h);
+    },
+
+    garden(g, w, h) {
+      for (let i = 0; i < 40; i++) {
+        const x = hash(i, 1, 301) * w, y = hash(i, 2, 301) * h, r = (0.06 + hash(i, 3, 301) * 0.2) * Math.max(w, h);
+        const grad = g.createRadialGradient(x, y, 0, x, y, r);
+        const tint = hash(i, 4, 301) < 0.5 ? '60,120,50' : '10,25,12';
+        grad.addColorStop(0, `rgba(${tint},0.22)`);
+        grad.addColorStop(1, `rgba(${tint},0)`);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, w, h);
+      }
+      g.lineWidth = 1;
+      for (let i = 0; i < (w * h) / 90; i++) { // grass blades
+        const x = hash(i, 5, 302) * w, y = hash(i, 6, 302) * h, l = 3 + hash(i, 7, 302) * 5;
+        g.strokeStyle = `rgba(${hash(i, 8, 302) < 0.5 ? '90,160,80' : '30,70,35'},${0.15 + hash(i, 9, 302) * 0.25})`;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + (hash(i, 10, 302) - 0.5) * 3, y - l);
+        g.stroke();
+      }
+      const vg = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+      g.fillStyle = vg;
+      g.fillRect(0, 0, w, h);
+    },
+  };
 
   // --- ink walls ---------------------------------------------------------------
   // Grid vertices (vx, vy) run 0..width, 0..height. Jitter is a pure function of the
   // vertex, so walls that meet at a corner still meet after wobbling.
   function vertex(vx, vy) {
-    const j = cs * 0.045;
+    const j = cs * 0.045 * skin.wobble;
     return { x: margin + vx * cs + signed(vx, vy, 1) * j, y: margin + vy * cs + signed(vx, vy, 2) * j };
   }
 
   function wall(vx1, vy1, vx2, vy2) {
     const a = vertex(vx1, vy1), b = vertex(vx2, vy2);
     // Pull the midpoint sideways a touch for a hand-drawn bow
-    const bow = signed(vx1 + vx2, vy1 + vy2, 3) * cs * 0.05;
+    const bow = signed(vx1 + vx2, vy1 + vy2, 3) * cs * 0.05 * skin.wobble;
     const mx = (a.x + b.x) / 2 + (vy1 === vy2 ? 0 : bow);
     const my = (a.y + b.y) / 2 + (vx1 === vx2 ? 0 : bow);
     ctx.moveTo(a.x, a.y);
@@ -167,10 +256,6 @@
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = INK;
-    ctx.shadowColor = 'rgba(42,26,12,0.35)';
-    ctx.shadowBlur = Math.max(1, cs * 0.06);
-    ctx.lineWidth = Math.max(1.6, cs * 0.075);
     ctx.beginPath();
 
     // Only draw cells in (or just outside) the viewport
@@ -196,7 +281,15 @@
         if (y < height && !grid.canMove(x, y, 'down')) wall(x - 1, y, x, y);
       }
     }
-    ctx.stroke();
+    // The same path is stroked once per layer (e.g. a glow, then a bright core).
+    const base = cs * 0.075;
+    for (const layer of skin.walls) {
+      ctx.strokeStyle = layer.color;
+      ctx.shadowColor = layer.glow || 'transparent';
+      ctx.shadowBlur = layer.glow ? Math.max(1, cs * layer.blurMul) : 0;
+      ctx.lineWidth = Math.max(1.6 * Math.min(layer.widthMul, 1), base * layer.widthMul);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -205,8 +298,8 @@
 
   function drawMarks() {
     ctx.save();
-    ctx.fillStyle = INK;
-    ctx.strokeStyle = INK;
+    ctx.fillStyle = skin.mark;
+    ctx.strokeStyle = skin.mark;
     ctx.lineWidth = Math.max(1.4, cs * 0.06);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -244,7 +337,7 @@
     const x0 = Math.floor((ox - margin) / cs) - 1, x1 = Math.ceil((ox + vw - margin) / cs) + 1;
     const y0 = Math.floor((oy - margin) / cs) - 1, y1 = Math.ceil((oy + vh - margin) / cs) + 1;
     ctx.save();
-    ctx.fillStyle = `rgba(150,95,35,${alpha})`;
+    ctx.fillStyle = `rgba(${skin.shade[0]},${skin.shade[1]},${skin.shade[2]},${alpha})`;
     for (const key of droppings) {
       const [x, y] = key.split(',').map(Number);
       if (x < x0 || x > x1 || y < y0 || y > y1) continue;
@@ -260,7 +353,7 @@
     const x0 = Math.floor((ox - margin) / cs) - 1, x1 = Math.ceil((ox + vw - margin) / cs) + 1;
     const y0 = Math.floor((oy - margin) / cs) - 1, y1 = Math.ceil((oy + vh - margin) / cs) + 1;
     ctx.save();
-    ctx.fillStyle = 'rgba(52,34,16,0.75)';
+    ctx.fillStyle = skin.pellet;
     for (const key of droppings) {
       const [x, y] = key.split(',').map(Number);
       if (x < x0 || x > x1 || y < y0 || y > y1) continue;
@@ -332,7 +425,7 @@
   function drawExplored() {
     if (!walked.size) return;
     ctx.save();
-    ctx.strokeStyle = 'rgba(48,68,102,0.75)';
+    ctx.strokeStyle = skin.explored;
     ctx.lineWidth = Math.max(1.3, cs * 0.065);
     ctx.lineCap = 'round';
     ctx.setLineDash([cs * 0.22, cs * 0.1]);
@@ -356,10 +449,10 @@
     ctx.lineJoin = 'round';
     ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-    ctx.strokeStyle = 'rgba(244,232,205,0.7)'; // pale halo lifts it off the map and the faded trace
+    ctx.strokeStyle = skin.halo; // a halo lifts the thread off the map and the faded trace
     ctx.lineWidth = Math.max(2.5, cs * 0.17);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(160,28,28,0.9)';
+    ctx.strokeStyle = skin.thread;
     ctx.lineWidth = Math.max(1.5, cs * 0.1);
     ctx.stroke();
     ctx.restore();
@@ -369,12 +462,12 @@
     const c = center(pos);
     const r = cs * 0.28;
     ctx.save();
-    ctx.shadowColor = 'rgba(40,10,5,0.45)';
-    ctx.shadowBlur = cs * 0.12;
+    ctx.shadowColor = skin.cursorGlow;
+    ctx.shadowBlur = cs * (skinId === 'neon' ? 0.5 : 0.12);
     ctx.shadowOffsetY = cs * 0.03;
     const g = ctx.createRadialGradient(c.x - r * 0.35, c.y - r * 0.4, r * 0.1, c.x, c.y, r);
-    g.addColorStop(0, '#c0392b');
-    g.addColorStop(1, '#6e1515');
+    g.addColorStop(0, skin.cursor[0]);
+    g.addColorStop(1, skin.cursor[1]);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
@@ -411,6 +504,19 @@
     if (droppingsBox) droppingsBox.checked = on;
     try { localStorage.setItem('mazorium.droppings', on ? '1' : '0'); } catch (e) { /* ignore */ }
     if (on && !anim) drop({ x: Math.round(pos.x), y: Math.round(pos.y) });
+    requestFrame();
+  }
+
+  function setSkin(id) {
+    if (!SKINS[id]) return;
+    skinId = id;
+    skin = SKINS[id];
+    if (skinSelect) skinSelect.value = id;
+    document.body.dataset.skin = id;
+    try { localStorage.setItem('mazorium.skin', id); } catch (e) { /* ignore */ }
+    tintFog();
+    paintFog();
+    paper = makePaper(vw, vh, window.devicePixelRatio || 1);
     requestFrame();
   }
 
@@ -568,6 +674,9 @@
   if (fogBox) {
     fogBox.addEventListener('change', () => { setFog(fogBox.checked); fogBox.blur(); });
   }
+  if (skinSelect) {
+    skinSelect.addEventListener('change', () => { setSkin(skinSelect.value); skinSelect.blur(); });
+  }
   if (glideBox) {
     glideBox.addEventListener('change', () => { setGlide(glideBox.checked); glideBox.blur(); });
   }
@@ -580,6 +689,8 @@
     requestFrame();
   });
 
+  tintFog();
+  document.body.dataset.skin = skinId;
   layout();
   updateVision(true);
   if (fogOn) snapFog();

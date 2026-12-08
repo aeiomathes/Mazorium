@@ -34,3 +34,12 @@ form button:hover { background: #8b1e1e; }
 .zoom { margin-top: .9rem; display: inline-flex; gap: .3rem; }
 .zoom button { min-width: 2.4rem; padding: .25rem .6rem; font: inherit; color: #efdfb5; background: #4a3522; border: 1px solid #8a6b3d; border-radius: 3px; cursor: pointer; }
 .zoom button:hover { background: #6a4d31; }
+
+.options select { font: inherit; padding: .1rem .3rem; color: inherit; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.25); border-radius: 3px; }
+.options select option { color: #222; }
+body, .sheet { transition: background .4s; }
+body[data-skin="neon"] { background: radial-gradient(ellipse at top, #1d1033 0%, #05030c 70%); background-attachment: fixed; }
+body[data-skin="blueprint"] { background: radial-gradient(ellipse at top, #0e2f5c 0%, #071a38 70%); background-attachment: fixed; }
+body[data-skin="chalkboard"] { background: radial-gradient(ellipse at top, #5a4630 0%, #2f2418 70%); background-attachment: fixed; }
+body[data-skin="garden"] { background: radial-gradient(ellipse at top, #1f3a25 0%, #0a140c 70%); background-attachment: fixed; }
+body[data-skin="neon"] .sheet { box-shadow: 0 0 40px rgba(255,43,214,.35); }

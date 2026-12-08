@@ -23,6 +23,7 @@
         <button type="button" id="zoom-in" title="Zoom in (+)">+</button>
       </div>
       <div class="options">
+        <label class="toggle">Look <select id="skin"></select></label>
         <label class="toggle"><input type="checkbox" id="glide" /> Glide to junctions <span class="dim">(G)</span></label>
         <label class="toggle"><input type="checkbox" id="fog" /> Fog of war <span class="dim">(F)</span></label>
         <label class="toggle"><input type="checkbox" id="droppings" /> Leave mouse droppings <span class="dim">(M)</span></label>
@@ -38,5 +39,6 @@
     </main>
     <script type="application/json" id="maze-data"><%- mazeJson %></script>
     <script src="/navigator.js"></script>
+    <script src="/skins.js"></script>
     <script src="/maze.js"></script>
 <%- include('partials/foot') %>
