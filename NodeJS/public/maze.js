@@ -527,12 +527,19 @@
     requestFrame();
   }
 
+  // Page furniture (HUD, win card) follows the skin through CSS variables.
+  function applyUi() {
+    const st = document.body.style;
+    for (const [k, v] of Object.entries(skin.ui)) st.setProperty('--ui-' + k, v);
+  }
+
   function setSkin(id) {
     if (!SKINS[id]) return;
     skinId = id;
     skin = SKINS[id];
     if (skinSelect) skinSelect.value = id;
     document.body.dataset.skin = id;
+    applyUi();
     try { localStorage.setItem('mazorium.skin', id); } catch (e) { /* ignore */ }
     tintFog();
     paintFog();
@@ -813,6 +820,7 @@
   renderHud();
   tintFog();
   document.body.dataset.skin = skinId;
+  applyUi();
   layout();
   updateVision(true);
   if (fogOn) snapFog();

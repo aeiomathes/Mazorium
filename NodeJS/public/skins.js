@@ -5,6 +5,7 @@
   const SKINS = {
     parchment: {
       label: 'Parchment & ink',
+      ui: { bg: 'rgba(239,223,181,0.95)', border: '#8a6b3d', text: '#2a1a0c', accent: '#8b1e1e', btn: '#6e1515', btnText: '#efdfb5', glow: 'rgba(139,30,30,0.35)', font: 'Georgia, "Palatino Linotype", serif' },
       texture: 'parchment', paper: '#efdfb5',
       wobble: 1,
       // Wall strokes, painted in order: widthMul scales the base line width.
@@ -19,6 +20,7 @@
     },
     neon: {
       label: 'Neon',
+      ui: { bg: 'rgba(8,4,20,0.92)', border: '#ff2bd6', text: '#e9fbff', accent: '#3df5ff', btn: '#a4108a', btnText: '#ffffff', glow: 'rgba(255,43,214,0.6)', font: '"Trebuchet MS", "Segoe UI", sans-serif' },
       texture: 'neon', paper: '#07050f',
       wobble: 0,
       walls: [
@@ -35,6 +37,7 @@
     },
     blueprint: {
       label: 'Blueprint',
+      ui: { bg: 'rgba(12,48,98,0.94)', border: '#cfe4ff', text: '#e8f2ff', accent: '#ffe28a', btn: '#2a6cc0', btnText: '#ffffff', glow: 'rgba(160,200,255,0.4)', font: '"Courier New", Consolas, monospace' },
       texture: 'blueprint', paper: '#14407a',
       wobble: 0.25,
       walls: [{ color: '#e8f2ff', widthMul: 0.8, glow: null, blurMul: 0 }],
@@ -48,6 +51,7 @@
     },
     chalkboard: {
       label: 'Chalkboard',
+      ui: { bg: 'rgba(34,46,43,0.95)', border: 'rgba(245,245,238,0.85)', text: '#f5f5ee', accent: '#ffd666', btn: '#4f6a62', btnText: '#f5f5ee', glow: 'rgba(255,255,255,0.18)', font: '"Comic Sans MS", "Chalkboard SE", cursive' },
       texture: 'chalk', paper: '#2b3a37',
       wobble: 1.3,
       walls: [{ color: 'rgba(245,245,238,0.92)', widthMul: 1, glow: 'rgba(255,255,255,0.25)', blurMul: 0.12 }],
@@ -61,6 +65,7 @@
     },
     garden: {
       label: 'Night garden',
+      ui: { bg: 'rgba(12,26,16,0.94)', border: '#6fbf5e', text: '#eaf2d8', accent: '#ffc86b', btn: '#2f7a3a', btnText: '#f4f8e8', glow: 'rgba(120,200,90,0.4)', font: 'Georgia, "Palatino Linotype", serif' },
       texture: 'garden', paper: '#16261a',
       wobble: 0.8,
       walls: [
