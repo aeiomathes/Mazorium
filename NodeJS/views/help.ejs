@@ -1,0 +1,110 @@
+<%- include('partials/head', { title: 'How to play' }) %>
+    <main class="wide doc">
+      <h1>How to play Mazorium</h1>
+      <p class="lead">Every maze has exactly one route from the entrance (top left, marked with an arrow) to the exit (bottom right, marked with an X). Walk your cursor through, find the way out, and try to do it quickly and without wandering.</p>
+      <nav aria-label="On this page">
+        <a href="#play">Playing</a>
+        <a href="#options">Options</a>
+        <a href="#newmaze">New maze menu</a>
+        <a href="#styles">Maze styles</a>
+        <a href="#scoring">Scoring</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#keys">Keyboard shortcuts</a>
+      </nav>
+      <p><a href="/maze">&larr; Back to a maze</a></p>
+
+      <h2 id="play">Playing</h2>
+      <h3>Moving</h3>
+      <p>Use the arrow keys or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>. With <strong>Glide</strong> on (the default) one key press carries you along the corridor until you reach a junction, a dead end or the exit. With Glide off, each press moves a single cell. Holding <kbd>Shift</kbd> does the opposite of whichever mode you are in, for that one move.</p>
+      <h3>Using the mouse</h3>
+      <ul>
+        <li><strong>Click a cell you have already visited</strong> and you walk straight back to it. It is the quick way out of a long dead end.</li>
+        <li><strong>Click anywhere you have not been</strong> and you get a hint: you follow the correct route toward the exit as far as the next junction. Each hint is counted in your results.</li>
+        <li><strong>Double-click</strong> (or double-tap) the maze to pause; do it again on the pause card to resume.</li>
+        <li><strong>Mouse wheel</strong> or the <kbd>+</kbd> / <kbd>&minus;</kbd> keys zoom in and out. <kbd>0</kbd> (or the Fit button) shows the whole maze again. When zoomed in, the view follows your cursor.</li>
+      </ul>
+      <h3>On a phone or tablet</h3>
+      <ul>
+        <li><strong>Swipe</strong> on the maze to move, and <strong>tap</strong> for a hint or to walk back to a visited cell.</li>
+        <li>The <strong>Buttons</strong> chip (🎮) shows an on-screen direction pad. It appears by default on touch screens.</li>
+        <li><strong>Maximize</strong> (⛶) hides everything but the toolbar and makes the maze as large as the screen allows. The menu bar slides out of the way as soon as you move; tap the little ▾ tab at the top to bring it back. It also returns when you pause or finish.</li>
+        <li>Use your browser's <strong>Install</strong> or <strong>Add to Home screen</strong> option to run Mazorium like an app, full screen, even offline for pages you have already opened.</li>
+      </ul>
+      <h3>Reading the map</h3>
+      <p><span class="legend thread"></span><strong>The red thread</strong> is your current route from the entrance to where you stand. When you back up, the thread winds back in.</p>
+      <p><span class="legend trace"></span><strong>The dashed blue-grey trace</strong> marks ground you have already covered and left, so you can tell dead ends you have tried from corridors you have not.</p>
+      <p class="tip">The clock starts on your first move, not when the page loads. Reaching the exit stops it and sets off the fireworks.</p>
+
+      <h2 id="options">What the options do</h2>
+      <p>The options live in the bar above the maze. Each one is remembered the next time you visit.</p>
+      <dl class="opts">
+        <dt aria-hidden="true">🎨</dt>
+        <dd><strong>Look</strong> changes the whole appearance of the maze, the page and the results card. There are several to try; pick whichever you find easiest to read.</dd>
+
+        <dt aria-hidden="true">🛷</dt>
+        <dd><strong>Glide</strong> <kbd>G</kbd>. On: arrow keys slide to the next decision point. Off: one step per key press. <kbd>Shift</kbd> flips it for a single move.</dd>
+
+        <dt aria-hidden="true">☁️</dt>
+        <dd><strong>Fog</strong> <kbd>F</kbd> hides everything you have not seen yet. You can see along straight corridors (up to 8 cells) and peek one cell into side openings. Cells you have seen stay on the map, dimmed. Fog is tracked even when it is off, so turning it on mid-game shows only what you would have seen so far.</dd>
+
+        <dt aria-hidden="true">🐭</dt>
+        <dd><strong>Droppings</strong> <kbd>M</kbd> leaves a trail of little marks and a soft tint on every cell you pass, even after you back up from it. In a big maze the tint strengthens as you zoom out so your progress stays visible.</dd>
+
+        <dt aria-hidden="true">⏸️</dt>
+        <dd><strong>Pause</strong> <kbd>P</kbd> stops the timer and hides the maze, so it is not a way to peek at the route. Press <kbd>P</kbd> again or choose Resume to carry on. Time spent paused is not counted. If you pause during a slide, it takes effect when the slide finishes.</dd>
+
+        <dt aria-hidden="true">❓</dt>
+        <dd><strong>Help</strong> opens this page, in a new tab so your game is not lost.</dd>
+      </dl>
+
+      <h2 id="newmaze">The New maze menu</h2>
+      <p>The <strong>New maze</strong> button makes a fresh random maze using the current settings. Click the small arrow beside it to open the settings:</p>
+      <table>
+        <tr><th>Setting</th><th>What it does</th></tr>
+        <tr><td>Width / Height</td><td>Maze size in cells, from 1 to 100. The default is 40 &times; 40. Big mazes are best with zoom and the Droppings tint.</td></tr>
+        <tr><td>Style</td><td>How the maze is carved. See <a href="#styles">Maze styles</a> below.</td></tr>
+        <tr><td>Seed</td><td>A number that fixes the maze. The same size, style and seed always make the same maze, so you can replay one or share it by sending the page address. Leave it at 0 for a random maze; the page address then shows the seed that was used.</td></tr>
+      </table>
+      <p>After you finish, <strong>Play this maze again</strong> restarts the same maze with a clean slate.</p>
+
+      <h2 id="styles">Maze styles</h2>
+      <p>Every style makes a &ldquo;perfect&rdquo; maze: every cell can be reached, and there is exactly one route between any two cells. They differ in feel.</p>
+      <table>
+        <tr><th>Style</th><th>Feel</th></tr>
+        <% for (const s of styles) { %><tr><td><%= s.label %></td><td><%= s.blurb %></td></tr><% } %>
+      </table>
+      <p>The page footer under each maze also shows the length of the solution found by both the depth-first and breadth-first searches. They always agree on a perfect maze.</p>
+
+      <h2 id="scoring">Scoring and best times</h2>
+      <ul>
+        <li><strong>Time</strong>: from your first move to the exit, not counting paused time.</li>
+        <li><strong>Steps</strong>: every cell you move, including walking back. Compared with the length of the shortest route.</li>
+        <li><strong>Hints</strong>: how many times you clicked for one.</li>
+        <li><strong>Efficiency</strong>: the shortest route divided by your steps. 100% means you never wandered.</li>
+      </ul>
+      <p>Your best time and fewest steps are also saved in this browser for each maze (size, style and seed together), so replaying a maze lets you beat yourself. Clearing your browser data erases those.</p>
+
+      <h3>Comparing with other players</h3>
+      <p>When you reach the exit, the results card shows how your run compares with other people who have played <em>the same maze</em> (same size, style and seed) <em>and used the same number of hints</em>: the share of them you were faster than, the share you took fewer steps than, and your efficiency against theirs. If nobody has played that maze before, it says so. Because random mazes are rarely played twice, comparisons are most useful on mazes with a shared seed: copy the page address to challenge someone.</p>
+
+      <h2 id="privacy">Privacy</h2>
+      <p>When you finish a maze, the page sends the server the maze (size, style and seed) and three numbers: your time, steps and hints. That is all. The app stores no name, account, cookie, timestamp or IP address with a result, so a result cannot be traced back to you. Results are kept in a file on the server only to power the comparisons above.</p>
+
+      <h2 id="keys">Keyboard shortcuts</h2>
+      <table>
+        <tr><th>Key</th><th>Action</th></tr>
+        <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd> <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move (glides or steps, depending on the Glide option)</td></tr>
+        <tr><td><kbd>Shift</kbd> + a move key</td><td>Do the opposite of the Glide setting for this move</td></tr>
+        <tr><td><kbd>G</kbd></td><td>Glide on / off</td></tr>
+        <tr><td><kbd>F</kbd></td><td>Fog of war on / off</td></tr>
+        <tr><td><kbd>M</kbd></td><td>Mouse droppings on / off</td></tr>
+        <tr><td><kbd>P</kbd></td><td>Pause / resume</td></tr>
+        <tr><td><kbd>X</kbd></td><td>Maximize the maze / restore</td></tr>
+        <tr><td><kbd>+</kbd> <kbd>&minus;</kbd></td><td>Zoom in / out</td></tr>
+        <tr><td><kbd>0</kbd></td><td>Fit the whole maze</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Close an open menu</td></tr>
+      </table>
+      <p>Mouse: click a visited cell to walk back to it, click anywhere else for a hint, use the wheel to zoom.</p>
+      <p><a href="/maze">&larr; Back to a maze</a></p>
+    </main>
+<%- include('partials/foot') %>

@@ -3,7 +3,8 @@ const express = require('express');
 const path = require('path');
 const { Maze } = require('./src/maze');
 const { renderAscii } = require('./src/render');
-const { STYLES } = require('./src/generators');
+const { STYLES, isStyle } = require('./src/generators');
+const { createScoreStore, mazeKey } = require('./src/scores');
 
 const MAX_UI_SIZE = 100; // the original form capped the UI at 40x40; zoom makes bigger mazes usable
 
@@ -21,14 +22,54 @@ function buildMaze(query, maxSize) {
   return maze;
 }
 
-function createApp() {
+// Check a submitted result and work out the maze's shortest route on our side, so made-up
+// numbers (fewer steps than possible, impossible times) are turned away.
+function parseResult(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const int = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : null);
+  const width = int(b.width, 1, MAX_UI_SIZE);
+  const height = int(b.height, 1, MAX_UI_SIZE);
+  const seed = int(b.seed, 1, Number.MAX_SAFE_INTEGER);
+  const steps = int(b.steps, 1, 1000000);
+  const hints = int(b.hints, 0, 1000000);
+  const timeMs = Number.isFinite(b.timeMs) ? Math.round(b.timeMs) : null;
+  if ([width, height, seed, steps, hints].includes(null) || timeMs === null) return null;
+  if (typeof b.style !== 'string' || !isStyle(b.style)) return null;
+  if (hints > steps || timeMs < 100 || timeMs > 24 * 3600 * 1000) return null;
+  const maze = new Maze(width, height, seed, b.style);
+  maze.generate();
+  const route = maze.findPathBFS();
+  if (!route) return null;
+  const optimal = route.length - 1; // moves, not cells
+  if (steps < optimal || timeMs < steps * 10) return null; // faster than the animation allows
+  return { key: mazeKey({ width, height, style: b.style, seed }), mine: { timeMs, steps, hints }, optimal };
+}
+
+// At most `limit` requests per address per minute. In memory only: addresses are never stored.
+function rateLimiter(limit) {
+  const hits = new Map();
+  setInterval(() => hits.clear(), 60 * 1000).unref();
+  return (req, res, next) => {
+    const n = (hits.get(req.ip) || 0) + 1;
+    hits.set(req.ip, n);
+    if (n > limit) return res.status(429).json({ error: 'slow down' });
+    next();
+  };
+}
+
+function createApp({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'data') } = {}) {
   const app = express();
+  app.set('trust proxy', 1); // behind Caddy: req.ip is the visitor, used only for rate limiting
+  const scores = createScoreStore({ dir: dataDir });
   app.set('views', path.join(__dirname, 'views'));
   app.set('view engine', 'ejs');
   app.use(express.static(path.join(__dirname, 'public')));
 
+  // Landing page: a small random maze that plays itself to show off the options.
   app.get('/', (req, res) => {
-    res.render('index');
+    const style = STYLES[Math.floor(Math.random() * STYLES.length)].id;
+    const seed = 1 + Math.floor(Math.random() * 2147483646);
+    res.render('index', { demoSrc: `/maze?width=10&height=10&style=${style}&seed=${seed}&demo=1` });
   });
 
   // Rendered maze page (replaces the MVC Maze/AMaze action)
@@ -50,11 +91,17 @@ function createApp() {
       maze,
       mazeJson,
       styles: STYLES,
+      demo: req.query.demo === '1',
       styleLabel: STYLES.find((s) => s.id === maze.style).label,
       lines: renderAscii(maze),
       dfsSteps: dfs ? dfs.length : null,
       bfsSteps: bfs ? bfs.length : null,
     });
+  });
+
+  // How-to page: what the options do, keyboard shortcuts, scoring
+  app.get('/help', (req, res) => {
+    res.render('help', { styles: STYLES });
   });
 
   // JSON maze description (replaces the Mapi controller); also what a client-side navigator will consume
@@ -64,7 +111,24 @@ function createApp() {
     res.json({ ...maze.toJSON(), solution: bfs ? bfs.map((c) => ({ x: c.x, y: c.y })) : null });
   });
 
+  // Anonymous result of a finished maze: store it, answer with how it compares to others.
+  app.post('/api/scores', rateLimiter(30), express.json({ limit: '2kb' }), async (req, res) => {
+    const result = parseResult(req.body);
+    if (!result) return res.status(400).json({ error: 'invalid result' });
+    try {
+      res.json(await scores.record(result.key, result.mine, result.optimal));
+    } catch (e) {
+      res.status(500).json({ error: 'could not save' });
+    }
+  });
+
   app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
+
+  // Malformed JSON bodies and the like: a short JSON answer, no stack trace.
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    res.status(err.status || 500).json({ error: 'bad request' });
+  });
 
   return app;
 }

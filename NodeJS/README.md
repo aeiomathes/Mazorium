@@ -18,6 +18,8 @@ npm test           # node:test, no extra dependencies
 | `GET /` | Welcome page |
 | `GET /maze?width=&height=&seed=` | ASCII maze page (UI capped at 40x40, seed 0 = random) |
 | `GET /api/maze?width=&height=&seed=` | Maze as JSON, with the shortest solution (up to 100x100) |
+| `GET /help` | How-to page |
+| `POST /api/scores` | Anonymous result (maze, time, steps, hints); returns comparison with earlier players |
 | `GET /healthz` | Health check |
 
 ## Layout
