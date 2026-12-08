@@ -8,6 +8,10 @@
   const { createGrid, step, slide, route, hint, visible } = window.MazeNav;
 
   const { width, height, seed } = data;
+  // The landing page runs this page as a scripted demo (see demo.js): it must not read or
+  // change the visitor's saved options, and it never records or sends a score.
+  const DEMO = /[?&]demo=1(&|$)/.test(location.search);
+  const storage = DEMO ? { getItem: () => null, setItem() {} } : window.localStorage;
   const grid = createGrid(width, height, data.passages);
   const end = data.end;
 
@@ -65,7 +69,7 @@
   }
   let visionKey = '';
   let fogOn = false;
-  try { fogOn = localStorage.getItem('mazorium.fog') === '1'; } catch (e) { /* storage unavailable */ }
+  try { fogOn = storage.getItem('mazorium.fog') === '1'; } catch (e) { /* storage unavailable */ }
   // The option chips are toggle buttons: aria-pressed carries their state (and styles them).
   const syncToggle = (el, on) => { if (el) el.setAttribute('aria-pressed', String(on)); };
   const fogBox = document.getElementById('fog');
@@ -76,17 +80,17 @@
   let leaveDroppings = false;
   // Glide: arrows slide to the next junction instead of stepping one cell. Shift inverts it.
   let glideOn = true;
-  try { glideOn = localStorage.getItem('mazorium.glide') !== '0'; } catch (e) { /* storage unavailable */ }
+  try { glideOn = storage.getItem('mazorium.glide') !== '0'; } catch (e) { /* storage unavailable */ }
   const glideBox = document.getElementById('glide');
   syncToggle(glideBox, glideOn);
   let skin = SKINS[DEFAULT_SKIN];
   let skinId = DEFAULT_SKIN;
-  try { const saved = localStorage.getItem('mazorium.skin'); if (SKINS[saved]) { skinId = saved; skin = SKINS[saved]; } } catch (e) { /* storage unavailable */ }
+  try { const saved = storage.getItem('mazorium.skin'); if (SKINS[saved]) { skinId = saved; skin = SKINS[saved]; } } catch (e) { /* storage unavailable */ }
   const skinSelect = document.getElementById('skin');
   if (skinSelect) for (const id of SKIN_ORDER) skinSelect.add(new Option(SKINS[id].label, id));
   if (skinSelect) skinSelect.value = skinId;
   const droppingsBox = document.getElementById('droppings');
-  try { leaveDroppings = localStorage.getItem('mazorium.droppings') === '1'; } catch (e) { /* storage unavailable */ }
+  try { leaveDroppings = storage.getItem('mazorium.droppings') === '1'; } catch (e) { /* storage unavailable */ }
   syncToggle(droppingsBox, leaveDroppings);
 
   // --- deterministic pseudo-randomness so redraws are stable ---------------
@@ -527,7 +531,7 @@
   function setDroppings(on) {
     leaveDroppings = on;
     syncToggle(droppingsBox, on);
-    try { localStorage.setItem('mazorium.droppings', on ? '1' : '0'); } catch (e) { /* ignore */ }
+    try { storage.setItem('mazorium.droppings', on ? '1' : '0'); } catch (e) { /* ignore */ }
     if (on && !anim) drop({ x: Math.round(pos.x), y: Math.round(pos.y) });
     requestFrame();
   }
@@ -545,7 +549,7 @@
     if (skinSelect) skinSelect.value = id;
     document.body.dataset.skin = id;
     applyUi();
-    try { localStorage.setItem('mazorium.skin', id); } catch (e) { /* ignore */ }
+    try { storage.setItem('mazorium.skin', id); } catch (e) { /* ignore */ }
     tintFog();
     paintFog();
     paper = makePaper(vw, vh, window.devicePixelRatio || 1);
@@ -555,13 +559,13 @@
   function setGlide(on) {
     glideOn = on;
     syncToggle(glideBox, on);
-    try { localStorage.setItem('mazorium.glide', on ? '1' : '0'); } catch (e) { /* ignore */ }
+    try { storage.setItem('mazorium.glide', on ? '1' : '0'); } catch (e) { /* ignore */ }
   }
 
   function setFog(on) {
     fogOn = on;
     syncToggle(fogBox, on);
-    try { localStorage.setItem('mazorium.fog', on ? '1' : '0'); } catch (e) { /* ignore */ }
+    try { storage.setItem('mazorium.fog', on ? '1' : '0'); } catch (e) { /* ignore */ }
     if (on) snapFog();
     requestFrame();
   }
@@ -629,10 +633,30 @@
     setZoom(1); // pull back so the whole maze is on show behind the celebration
     sizeFx();
     fireworks.start(skin.firework, window.innerWidth, window.innerHeight);
+    if (DEMO) { requestFrame(); return; } // the demo just enjoys the fireworks
     let rec = null;
-    try { rec = G.recordBest(localStorage, G.bestKey(data), game); } catch (e) { /* storage unavailable */ }
+    try { rec = G.recordBest(storage, G.bestKey(data), game); } catch (e) { /* storage unavailable */ }
     showWin(rec);
+    submitScore().then(renderComparison);
     requestFrame();
+  }
+
+  // Send the finished run to the server (anonymously: just the maze and three numbers) and
+  // get back how it compares with other players. Fails quietly if the server can't be reached.
+  function submitScore() {
+    if (!window.fetch) return Promise.resolve(null);
+    return fetch('/api/scores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ width, height, style: data.style, seed, timeMs: Math.round(G.elapsed(game, 0)), steps: game.steps, hints: game.hints }),
+    }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  }
+
+  function renderComparison(cmp) {
+    const box = winEl && winEl.querySelector('.win-compare');
+    if (!box) return;
+    const lines = G.describeComparison(cmp, G.efficiency(game));
+    box.replaceChildren(...lines.map((text) => Object.assign(document.createElement('p'), { textContent: text })));
   }
 
   function showWin(rec) {
@@ -644,6 +668,8 @@
       ['Efficiency', G.efficiency(game) + '%'],
     ];
     if (rec && !rec.beat.first) rows.push(['Best', `${G.formatTime(rec.best.time)} · ${rec.best.steps} steps`]);
+    const cmpBox = winEl.querySelector('.win-compare');
+    if (cmpBox) cmpBox.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Comparing with other players…' }));
     winEl.querySelector('.win-stats').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
     const notes = [];
     if (game.steps === game.optimal && game.hints === 0) notes.push('A perfect run: straight to the exit.');
@@ -848,6 +874,20 @@
   });
 
   renderHud();
+  if (DEMO) {
+    // What demo.js needs to play the page like a person would.
+    window.MazoriumDemo = {
+      data, grid, end,
+      pos: () => ({ x: Math.round(pos.x), y: Math.round(pos.y) }),
+      busy: () => !!anim,
+      won: () => won,
+      cellToClient(x, y) {
+        const c = center({ x, y });
+        const r = canvas.getBoundingClientRect();
+        return { clientX: r.left + (c.x - ox) * (r.width / vw), clientY: r.top + (c.y - oy) * (r.height / vh) };
+      },
+    };
+  }
   tintFog();
   document.body.dataset.skin = skinId;
   applyUi();

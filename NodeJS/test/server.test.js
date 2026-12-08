@@ -1,13 +1,17 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { createApp } = require('../server');
+const { Maze } = require('../src/maze');
 
 let server;
 let base;
 
 test.before(async () => {
-  server = createApp().listen(0);
+  server = createApp({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'mz-server-')) }).listen(0);
   await new Promise((r) => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -18,6 +22,18 @@ test('GET / renders the welcome page', async () => {
   const res = await fetch(base + '/');
   assert.equal(res.status, 200);
   assert.match(await res.text(), /magical Mazorium/);
+});
+
+test('GET / embeds a self-playing demo maze', async () => {
+  const html = await (await fetch(base + '/')).text();
+  assert.match(html, /<iframe[^>]+src="\/maze\?width=10&(amp;)?height=10&(amp;)?style=\w+&(amp;)?seed=\d+&(amp;)?demo=1"/);
+});
+
+test('the demo page loads the script, a normal maze page does not', async () => {
+  const demo = await (await fetch(base + '/maze?width=10&height=10&seed=5&demo=1')).text();
+  assert.ok(demo.includes('/demo.js') && demo.includes('id="demo-caption"') && demo.includes('class="demo"'));
+  const normal = await (await fetch(base + '/maze?width=10&height=10&seed=5')).text();
+  assert.ok(!normal.includes('/demo.js') && !normal.includes('demo-caption'));
 });
 
 test('GET /maze renders a maze with the requested seed and solution info', async () => {
@@ -85,4 +101,51 @@ test('the maze page has the toolbar controls and the help links', async () => {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
   assert.ok(html.includes('href="/help#keys"'));
+});
+
+// --- anonymous scores ---------------------------------------------------------------
+const post = (body) => fetch(base + '/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+function runFor(width, height, style, seed, extra = {}) {
+  const m = new Maze(width, height, seed, style);
+  m.generate();
+  const optimal = m.findPathBFS().length - 1;
+  return { width, height, style, seed, timeMs: 20000, steps: optimal + 4, hints: 0, optimal, ...extra };
+}
+
+test('POST /api/scores: first player on a maze, then comparisons by hint count', async () => {
+  const r = runFor(8, 8, 'prim', 4242);
+  let res = await post(r);
+  assert.equal(res.status, 200);
+  let body = await res.json();
+  assert.equal(body.first, true);
+  assert.equal(body.optimal, r.optimal);
+
+  res = await post({ ...r, timeMs: 15000 }); // faster, same hints
+  body = await res.json();
+  assert.equal(body.first, false);
+  assert.equal(body.cohort, 1);
+  assert.equal(body.timeBeatPct, 100);
+
+  res = await post({ ...r, hints: 2 }); // different hint count: nobody to compare with
+  body = await res.json();
+  assert.equal(body.cohort, 0);
+  assert.equal(body.total, 2);
+});
+
+test('POST /api/scores turns away results that cannot be real', async () => {
+  const r = runFor(8, 8, 'prim', 777);
+  const bad = [
+    { ...r, steps: r.optimal - 1 }, // shorter than the shortest route
+    { ...r, timeMs: 50 },
+    { ...r, timeMs: r.steps * 5 }, // faster than the animation allows
+    { ...r, hints: r.steps + 1 },
+    { ...r, seed: 0 },
+    { ...r, style: 'nope' },
+    { ...r, width: 500 },
+    { ...r, steps: 'many' },
+    { ...r, width: undefined },
+  ];
+  for (const b of bad) assert.equal((await post(b)).status, 400, JSON.stringify(b));
+  assert.equal((await post('{not json')).status, 400);
+  assert.equal((await post('"just a string"')).status, 400);
 });

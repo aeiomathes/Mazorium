@@ -8,6 +8,7 @@
         <a href="#newmaze">New maze menu</a>
         <a href="#styles">Maze styles</a>
         <a href="#scoring">Scoring</a>
+        <a href="#privacy">Privacy</a>
         <a href="#keys">Keyboard shortcuts</a>
       </nav>
       <p><a href="/maze">&larr; Back to a maze</a></p>
@@ -30,12 +31,12 @@
       <p>The options live in the bar above the maze. Each one is remembered the next time you visit.</p>
       <dl class="opts">
         <dt aria-hidden="true">🎨</dt>
-        <dd><strong>Look</strong> changes the whole appearance: <em>Parchment &amp; ink</em> (hand-drawn walls on aged paper), <em>Neon</em> (glowing lines on black), <em>Blueprint</em> (white lines on blue graph paper), <em>Chalkboard</em> (chalk on slate) and <em>Night garden</em> (hedges on dark grass). Pick whichever you find easiest to read. The skin also colours the results card and fireworks.</dd>
+        <dd><strong>Look</strong> changes the whole appearance of the maze, the page and the results card. There are several to try; pick whichever you find easiest to read.</dd>
 
         <dt aria-hidden="true">🛷</dt>
         <dd><strong>Glide</strong> <kbd>G</kbd>. On: arrow keys slide to the next decision point. Off: one step per key press. <kbd>Shift</kbd> flips it for a single move.</dd>
 
-        <dt aria-hidden="true">🌫️</dt>
+        <dt aria-hidden="true">☁️</dt>
         <dd><strong>Fog</strong> <kbd>F</kbd> hides everything you have not seen yet. You can see along straight corridors (up to 8 cells) and peek one cell into side openings. Cells you have seen stay on the map, dimmed. Fog is tracked even when it is off, so turning it on mid-game shows only what you would have seen so far.</dd>
 
         <dt aria-hidden="true">🐭</dt>
@@ -73,7 +74,13 @@
         <li><strong>Hints</strong>: how many times you clicked for one.</li>
         <li><strong>Efficiency</strong>: the shortest route divided by your steps. 100% means you never wandered.</li>
       </ul>
-      <p>Your best time and fewest steps are saved in this browser for each maze (size, style and seed together), so replaying a maze lets you beat yourself. Nothing is sent to a server, and clearing your browser data erases them.</p>
+      <p>Your best time and fewest steps are also saved in this browser for each maze (size, style and seed together), so replaying a maze lets you beat yourself. Clearing your browser data erases those.</p>
+
+      <h3>Comparing with other players</h3>
+      <p>When you reach the exit, the results card shows how your run compares with other people who have played <em>the same maze</em> (same size, style and seed) <em>and used the same number of hints</em>: the share of them you were faster than, the share you took fewer steps than, and your efficiency against theirs. If nobody has played that maze before, it says so. Because random mazes are rarely played twice, comparisons are most useful on mazes with a shared seed: copy the page address to challenge someone.</p>
+
+      <h2 id="privacy">Privacy</h2>
+      <p>When you finish a maze, the page sends the server the maze (size, style and seed) and three numbers: your time, steps and hints. That is all. The app stores no name, account, cookie, timestamp or IP address with a result, so a result cannot be traced back to you. Results are kept in a file on the server only to power the comparisons above.</p>
 
       <h2 id="keys">Keyboard shortcuts</h2>
       <table>

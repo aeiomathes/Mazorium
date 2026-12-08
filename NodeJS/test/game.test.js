@@ -99,3 +99,16 @@ test('pause is ignored after the finish and when already paused', () => {
   G.pause(g, 5000);
   assert.equal(G.isPaused(g), false);
 });
+
+test('describeComparison covers first play, no matching players, and a full comparison', () => {
+  assert.deepEqual(G.describeComparison(null, 80), []);
+  assert.match(G.describeComparison({ first: true }, 80)[0], /First time this maze has been played/);
+  assert.match(G.describeComparison({ first: false, cohort: 0, hints: 2 }, 80)[0], /No one else.*with 2 hints/);
+  const lines = G.describeComparison({ first: false, cohort: 12, hints: 1, timeBeatPct: 75, stepsBeatPct: 40, stepsTiedPct: 20, avgEfficiency: 63 }, 86);
+  assert.equal(lines[0], 'Faster than 75% of the 12 other players who used 1 hint.');
+  assert.equal(lines[1], 'Fewer steps than 40%, tied with 20%.');
+  assert.equal(lines[2], 'Efficiency 86% against an average of 63%.');
+  const one = G.describeComparison({ first: false, cohort: 1, hints: 0, timeBeatPct: 100, stepsBeatPct: 0, stepsTiedPct: 0, avgEfficiency: 50 }, 90);
+  assert.equal(one[0], 'Faster than 100% of the 1 other player who used 0 hints.');
+  assert.equal(one[1], 'Fewer steps than 0%.');
+});

@@ -6,4 +6,4 @@
     <title><%= title %> - Mazorium</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
-  <body>
+  <body<%- typeof bodyClass !== 'undefined' && bodyClass ? ' class="' + bodyClass + '"' : '' %>>

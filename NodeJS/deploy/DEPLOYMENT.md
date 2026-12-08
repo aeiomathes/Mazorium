@@ -20,7 +20,7 @@ site file. CI publishes the image to `ghcr.io/aeiomathes/mazorium` whenever `mas
 3. Put the stack and the site file in place:
    ```
    mkdir -p ~/mazorium && cd ~/mazorium
-   # copy deploy/docker-compose.prod.yml here, then:
+   # copy deploy/docker-compose.prod.yml here (it defines the mazorium-data volume for /data), then:
    sudo cp naturalpuzzles.caddy /opt/caddy-sites/naturalpuzzles.caddy
    ```
 4. Start it, then reload Caddy so it picks up the new site (use the Caddy container's name

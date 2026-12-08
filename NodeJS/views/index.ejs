@@ -2,5 +2,9 @@
     <main class="center">
       <h1>Welcome to the magical Mazorium!</h1>
       <p><a href="/maze">Gimme a maze</a> &middot; <a href="/help">How to play</a></p>
+      <div class="demo-wrap">
+        <iframe class="demo-frame" src="<%= demoSrc %>" title="A short demonstration of the game" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+        <p class="demo-note">A quick tour, played by a script. <a href="/maze">Now try it yourself</a>.</p>
+      </div>
     </main>
 <%- include('partials/foot') %>

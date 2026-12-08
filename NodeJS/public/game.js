@@ -80,5 +80,24 @@
     return { best, beat };
   }
 
-  return { createGame, move, useHint, finish, pause, resume, isPaused, elapsed, formatTime, efficiency, bestKey, recordBest };
+  const plural = (n, one, many) => (n === 1 ? one : many);
+
+  // Plain-English lines for the results card, from the server's comparison (see src/scores.js).
+  function describeComparison(cmp, efficiencyPct) {
+    if (!cmp) return [];
+    if (cmp.first) return ['First time this maze has been played. You set the bar!'];
+    const hints = `${cmp.hints} ${plural(cmp.hints, 'hint', 'hints')}`;
+    if (!cmp.cohort) {
+      return [`No one else has played this maze with ${hints} yet.`];
+    }
+    const others = `${cmp.cohort} other ${plural(cmp.cohort, 'player', 'players')}`;
+    const lines = [`Faster than ${cmp.timeBeatPct}% of the ${others} who used ${hints}.`];
+    let steps = `Fewer steps than ${cmp.stepsBeatPct}%`;
+    if (cmp.stepsTiedPct) steps += `, tied with ${cmp.stepsTiedPct}%`;
+    lines.push(steps + '.');
+    lines.push(`Efficiency ${efficiencyPct}% against an average of ${cmp.avgEfficiency}%.`);
+    return lines;
+  }
+
+  return { createGame, move, useHint, finish, pause, resume, isPaused, describeComparison, elapsed, formatTime, efficiency, bestKey, recordBest };
 });

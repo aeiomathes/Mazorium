@@ -19,11 +19,16 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    volumes:
+      - mazorium-data:/data # anonymous scores (a small JSON-lines file)
     networks:
       shared:
         # Unique alias so the shared Caddy can reach us without clashing with other apps' "web"/"backend".
         aliases:
           - mazorium-web
+
+volumes:
+  mazorium-data:
 
 networks:
   shared:
