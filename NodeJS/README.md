@@ -1,75 +1,43 @@
-# Mazorium NodeJS Server + Client
+# Mazorium (Node.js)
 
-A minimal Express server with a static client.
+Maze generator, ported from the C# / .NET implementation in `../.NET`.
 
-## Quick Start
-
-### 1) Install dependencies
+## Run
 
 ```powershell
-Push-Location "C:\Users\dave\Documents\GitHub\Mazorium\NodeJS"
 npm install
+npm start          # http://localhost:3000
+npm run dev        # auto-reload
+npm test           # node:test, no extra dependencies
 ```
 
-### 2) Run the server
+## Routes
+
+| Route | Description |
+| --- | --- |
+| `GET /` | Welcome page |
+| `GET /maze?width=&height=&seed=` | ASCII maze page (UI capped at 40x40, seed 0 = random) |
+| `GET /api/maze?width=&height=&seed=` | Maze as JSON, with the shortest solution (up to 100x100) |
+| `GET /healthz` | Health check |
+
+## Layout
+
+- `src/cell.js`, `src/maze.js`: maze logic (port of `Cell.cs` / `Maze.cs`)
+- `src/rng.js`: seedable PRNG, so a seed reproduces a maze
+- `src/render.js`: ASCII renderer (port of `AMaze.cshtml`)
+- `server.js`: Express app; `views/`: EJS templates; `public/`: static files
+- `test/`: ported unit tests plus parity checks (spanning tree, solvability, determinism)
+
+## Differences from the C# version
+
+- Seeds are reproducible within this port but do not match .NET's `System.Random` output.
+- Paths are returned start to end (BFS in C# returned end to start).
+- DFS is iterative; JSON is real JSON (the C# `ToJson` output was not valid JSON).
+- If a generation walk gets boxed in, it restarts elsewhere instead of ending generation early. (Probing the original logic over 2,100 mazes showed this never actually happens: the early exit only fires after every cell is carved, so this is purely defensive.)
+
+## Container
 
 ```powershell
-npm run start
+docker build -t mazorium .
+docker run -p 3000:3000 mazorium
 ```
-### 3) Dev server (auto-reload)
-
-```powershell
-npm run dev
-```
-### TypeScript
-- `nodemon` watches `.ts` and runs them via `ts-node`.
-- If you add TypeScript files (e.g., `server.ts`), `npm run dev` will execute them automatically.
-- Optional: add a `tsconfig.json` if you need specific TS compiler options.
-
-
-### 4) Run tests
-
-```powershell
-npm test
-```
-
-
-Open http://localhost:3000 in your browser.
-
-### 3) Run the Express client (frontend)
-
-```powershell
-npm run client
-```
-
-Open http://localhost:3001 to view the Express-rendered frontend.
-
-The client fetches from the backend at `http://localhost:3000/api/hello`. Configure a custom backend via `SERVER_URL` env var.
-
-```powershell
-$env:SERVER_URL = "http://localhost:3000"; npm run client
-### Start both together
-
-Normal mode:
-```powershell
-npm run start:all
-```
-
-Dev (auto-reload both):
-```powershell
-npm run dev:all
-```
-
-```
-
-### API
-- GET `/api/hello` → `{ message: "Hello from the Express server 👋" }`
-
-## Project Structure
-- [NodeJS/server.js](server.js): Express app serving the API and static files.
-- [NodeJS/public/index.html](public/index.html): Simple client page.
-- [NodeJS/public/app.js](public/app.js): Fetches greeting from the API.
-- [NodeJS/public/style.css](public/style.css): Minimal styling.
-- [NodeJS/package.json](package.json): Scripts and dependencies.
-- [NodeJS/client.js](client.js): Express client app rendering views and calling backend API.
-- [NodeJS/views/index.ejs](views/index.ejs): EJS template for the frontend.

@@ -1,14 +1,8 @@
 {
-  "watch": ["server.js", "client.js", "public", "views"],
-  "ignore": ["node_modules", "__tests__", ".git"],
-  "ext": "js,json,html,css,ts",
-  "env": {
-    "PORT": "3000",
-    "NODE_ENV": "development"
-  },
+  "watch": ["server.js", "src", "public", "views"],
+  "ignore": ["node_modules", "test", ".git"],
+  "ext": "js,json,html,css,ejs",
+  "env": { "NODE_ENV": "development" },
   "delay": "200ms",
-  "legacyWatch": true,
-  "execMap": {
-    "ts": "ts-node"
-  }
+  "legacyWatch": true
 }

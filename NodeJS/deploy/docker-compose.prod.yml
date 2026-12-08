@@ -1,0 +1,31 @@
+# Production stack for the shared Linode. Run from ~/mazorium on the server:
+#   sudo docker compose -f docker-compose.prod.yml pull && sudo docker compose -f docker-compose.prod.yml up -d
+# The image is built and published by CI to GitHub's registry (see DEPLOYMENT.md).
+name: mazorium
+services:
+  web:
+    image: ghcr.io/aeiomathes/mazorium:${MAZORIUM_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    # Small personal tool: keep it from ever crowding out the other sites on this box.
+    mem_limit: 192m
+    pids_limit: 100
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      shared:
+        # Unique alias so the shared Caddy can reach us without clashing with other apps' "web"/"backend".
+        aliases:
+          - mazorium-web
+
+networks:
+  shared:
+    external: true
+    name: ${SHARED_NETWORK:-tradingagents_default}

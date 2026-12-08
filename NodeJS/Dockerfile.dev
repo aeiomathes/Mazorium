@@ -1,0 +1,7 @@
+# Dev image: source is bind-mounted by docker-compose.yml and nodemon restarts on changes.
+FROM node:24-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+EXPOSE 3000
+CMD ["npx", "nodemon", "server.js"]

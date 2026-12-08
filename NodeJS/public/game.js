@@ -1,0 +1,69 @@
+'use strict';
+// Run bookkeeping for one maze: timer, steps, hints, result and personal bests.
+// No DOM here, so it works in the browser (window.MazeGame) and under node:test.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MazeGame = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  // `optimal` is the length of the shortest route, in steps.
+  function createGame(optimal) {
+    return { optimal, steps: 0, hints: 0, startedAt: null, finishedAt: null };
+  }
+
+  // The clock starts on the first move, not when the page loads.
+  function move(game, count, now) {
+    if (game.finishedAt !== null) return;
+    if (game.startedAt === null) game.startedAt = now;
+    game.steps += count;
+  }
+
+  function useHint(game, now) {
+    if (game.finishedAt !== null) return;
+    if (game.startedAt === null) game.startedAt = now;
+    game.hints += 1;
+  }
+
+  function finish(game, now) {
+    if (game.finishedAt === null) game.finishedAt = now;
+  }
+
+  function elapsed(game, now) {
+    if (game.startedAt === null) return 0;
+    return Math.max(0, (game.finishedAt === null ? now : game.finishedAt) - game.startedAt);
+  }
+
+  function formatTime(ms) {
+    const total = Math.floor(ms / 100) / 10; // tenths, truncated
+    const m = Math.floor(total / 60);
+    const s = (total - m * 60).toFixed(1).padStart(4, '0');
+    return `${m}:${s}`;
+  }
+
+  // Shortest route divided by steps actually taken, as a whole percentage (100 = no wasted moves).
+  function efficiency(game) {
+    if (!game.steps) return 0;
+    return Math.min(100, Math.round((game.optimal / game.steps) * 100));
+  }
+
+  const bestKey = (data) => `mazorium.best.${data.width}x${data.height}.${data.style}.${data.seed}`;
+
+  // Keep the fastest time and the fewest steps separately. Returns what was beaten, if anything.
+  function recordBest(storage, key, game) {
+    const result = { time: elapsed(game, 0), steps: game.steps };
+    let prev = null;
+    try { prev = JSON.parse(storage.getItem(key)); } catch (e) { prev = null; }
+    const best = {
+      time: prev && prev.time <= result.time ? prev.time : result.time,
+      steps: prev && prev.steps <= result.steps ? prev.steps : result.steps,
+    };
+    const beat = {
+      time: !!prev && result.time < prev.time,
+      steps: !!prev && result.steps < prev.steps,
+      first: !prev,
+    };
+    try { storage.setItem(key, JSON.stringify(best)); } catch (e) { /* storage full or blocked */ }
+    return { best, beat };
+  }
+
+  return { createGame, move, useHint, finish, elapsed, formatTime, efficiency, bestKey, recordBest };
+});
