@@ -623,6 +623,7 @@
     if (on && anim) { pauseQueued = true; return; } // let the slide finish first
     const now = performance.now();
     on ? G.pause(game, now) : G.resume(game, now);
+    if (on) tuck(false); // paused: bring the menu bar back
     if (pausedEl) pausedEl.hidden = !on;
     if (pauseBtn) {
       syncToggle(pauseBtn, on);
@@ -635,6 +636,7 @@
   }
 
   function win() {
+    tuck(false);
     won = true;
     G.finish(game, performance.now());
     stopHud();
@@ -733,6 +735,7 @@
     if (!path.length || won || G.isPaused(game)) return;
     const stepMs = path.length > 20 ? Math.max(16, 1400 / path.length) : STEP_MS;
     anim = { from: { ...pos }, path, pushed: 0, t0: performance.now(), stepMs };
+    if (maxOn) tuck(true); // get the menu bar out of the way while moving
     requestFrame();
   }
 
@@ -873,6 +876,17 @@
   // Maximize: hide the page furniture and size the maze to the screen.
   const maxBox = document.getElementById('maximize');
   let maxOn = false;
+  // In maximized mode the menu bar floats over the page and slides away while you move.
+  const handle = document.getElementById('toolbar-handle');
+  const toolbarEl = document.getElementById('toolbar');
+  function tuck(on) {
+    if (!toolbarEl) return;
+    on = on && maxOn;
+    toolbarEl.classList.toggle('tucked', on);
+    if (handle) handle.hidden = !on;
+    if (on) { const m = toolbarEl.querySelector('.menu:not([hidden])'); if (m) m.hidden = true; }
+  }
+  if (handle) handle.addEventListener('click', () => tuck(false));
   function setMax(on) {
     maxOn = on;
     document.body.classList.toggle('max', on);
@@ -882,6 +896,7 @@
       else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     } catch (e) { /* fullscreen unavailable */ }
     window.scrollTo(0, 0);
+    tuck(on);
     layout(); sizeFx(); requestFrame();
   }
   if (maxBox) maxBox.addEventListener('click', () => { setMax(!maxOn); maxBox.blur(); });
