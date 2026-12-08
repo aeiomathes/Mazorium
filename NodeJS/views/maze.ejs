@@ -23,12 +23,13 @@
         <button type="button" id="zoom-in" title="Zoom in (+)">+</button>
       </div>
       <div class="options">
+        <label class="toggle"><input type="checkbox" id="glide" /> Glide to junctions <span class="dim">(G)</span></label>
         <label class="toggle"><input type="checkbox" id="fog" /> Fog of war <span class="dim">(F)</span></label>
         <label class="toggle"><input type="checkbox" id="droppings" /> Leave mouse droppings <span class="dim">(M)</span></label>
       </div>
       <p id="status" class="status" aria-live="polite"></p>
 
-      <p class="hint">Arrow keys or WASD to step &middot; hold Shift to slide to the next junction &middot; click a visited cell to go back to it, click anywhere else for a hint &middot; +/&minus; or mouse wheel to zoom, 0 to fit</p>
+      <p class="hint">Arrow keys or WASD to move &middot; Glide (G) slides to the next junction, Shift flips it for one move &middot; click a visited cell to go back to it, click anywhere else for a hint &middot; +/&minus; or mouse wheel to zoom, 0 to fit</p>
       <p class="info">
         <%= styleLabel %> &middot; Seed <%= maze.seed %> &middot;
         <%= dfsSteps !== null ? `DFS solution: ${dfsSteps} steps` : 'No DFS solution' %> &middot;

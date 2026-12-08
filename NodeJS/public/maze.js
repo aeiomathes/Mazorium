@@ -47,6 +47,11 @@
   const visited = new Set([data.start.x + ',' + data.start.y]); // every cell ever reached
   const droppings = new Set(); // "x,y" of cells where droppings were left
   let leaveDroppings = false;
+  // Glide: arrows slide to the next junction instead of stepping one cell. Shift inverts it.
+  let glideOn = true;
+  try { glideOn = localStorage.getItem('mazorium.glide') !== '0'; } catch (e) { /* storage unavailable */ }
+  const glideBox = document.getElementById('glide');
+  if (glideBox) glideBox.checked = glideOn;
   const droppingsBox = document.getElementById('droppings');
   try { leaveDroppings = localStorage.getItem('mazorium.droppings') === '1'; } catch (e) { /* storage unavailable */ }
   if (droppingsBox) droppingsBox.checked = leaveDroppings;
@@ -409,6 +414,12 @@
     requestFrame();
   }
 
+  function setGlide(on) {
+    glideOn = on;
+    if (glideBox) glideBox.checked = on;
+    try { localStorage.setItem('mazorium.glide', on ? '1' : '0'); } catch (e) { /* ignore */ }
+  }
+
   function setFog(on) {
     fogOn = on;
     if (fogBox) fogBox.checked = on;
@@ -516,14 +527,15 @@
     if (e.key === '+' || e.key === '=') return void (e.preventDefault(), zoomIn());
     if (e.key === '-' || e.key === '_') return void (e.preventDefault(), zoomOut());
     if (e.key === 'f' || e.key === 'F') return void (e.preventDefault(), setFog(!fogOn));
+    if (e.key === 'g' || e.key === 'G') return void (e.preventDefault(), setGlide(!glideOn));
     if (e.key === 'm' || e.key === 'M') return void (e.preventDefault(), setDroppings(!leaveDroppings));
     if (e.key === '0') return void (e.preventDefault(), zoomFit());
     const dir = KEYS[e.key] || KEYS[e.key.toLowerCase()];
     if (!dir) return;
     e.preventDefault();
     if (anim) return;
-    // Shift slides to the next junction, dead end or exit; plain arrows take a single step.
-    const path = e.shiftKey ? slide(grid, pos, dir, end) : [step(grid, pos, dir)].filter(Boolean);
+    // Gliding runs to the next junction, dead end or exit; otherwise one step. Shift flips the mode.
+    const path = glideOn !== e.shiftKey ? slide(grid, pos, dir, end) : [step(grid, pos, dir)].filter(Boolean);
     begin(path);
   });
 
@@ -555,6 +567,9 @@
 
   if (fogBox) {
     fogBox.addEventListener('change', () => { setFog(fogBox.checked); fogBox.blur(); });
+  }
+  if (glideBox) {
+    glideBox.addEventListener('change', () => { setGlide(glideBox.checked); glideBox.blur(); });
   }
   if (droppingsBox) {
     droppingsBox.addEventListener('change', () => { setDroppings(droppingsBox.checked); droppingsBox.blur(); });
