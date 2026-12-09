@@ -332,10 +332,11 @@
     ctx.quadraticCurveTo(mx, my, b.x, b.y);
   }
 
-  // A monster has made you forget this wall (unless you are standing right next to it).
+  // A monster has made you forget this wall: both cells it separates have been erased. Walking
+  // into either cell restores it, as does standing right next to it.
   function forgotten(ax, ay, bx, by) {
     if (!monstersOn) return false;
-    if (!mon.isHidden(ax, ay) && !mon.isHidden(bx, by)) return false;
+    if (!mon.isHidden(ax, ay) || !mon.isHidden(bx, by)) return false;
     const p = playerCell();
     return !((p.x === ax && p.y === ay) || (p.x === bx && p.y === by));
   }
