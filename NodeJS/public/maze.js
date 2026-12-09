@@ -110,8 +110,8 @@
   try { monstersOn = !DEMO && storage.getItem('mazorium.monsters') === '1'; } catch (e) { /* storage unavailable */ }
   const mon = Monsters.createMonsters({ width, height, seed, canMove: (x, y, d) => grid.canMove(x, y, d), start: data.start, optimal: game.optimal,
     onVisit(kind, x, y) {
-      if (kind === 'bat') { for (let i = flags.length - 1; i >= 0; i--) if (flags[i].x === x && flags[i].y === y) flags.splice(i, 1); }
-      else if (kind === 'chomper') {
+      if (kind === 'chomper') {
+        for (let i = flags.length - 1; i >= 0; i--) if (flags[i].x === x && flags[i].y === y) flags.splice(i, 1);
         droppings.delete(x + ',' + y);
         for (const [k, [a, b]] of [...walked]) if ((a.x === x && a.y === y) || (b.x === x && b.y === y)) walked.delete(k);
       }
@@ -353,7 +353,7 @@
     return !((p.x === ax && p.y === ay) || (p.x === bx && p.y === by));
   }
 
-  // Four kinds, one per monster: a ghost, a little black cloud, a chomper and a bat.
+  // Four kinds, one per monster: a ghost, a little black cloud, a chomper and a wizard.
   const MONSTER_KINDS = Monsters.KINDS;
   const isDarkHex = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 110; };
 
@@ -409,27 +409,23 @@
       ctx.arc(c.x + Math.cos(face - 1.1) * r * 0.45, c.y + Math.sin(face - 1.1) * r * 0.45, r * 0.15, 0, Math.PI * 2);
       ctx.fill();
     },
-    bat(c, r, face, t, k) {
-      const flap = Math.sin(t / 70 + k);
-      const wing = (sgn) => {
-        ctx.beginPath();
-        ctx.moveTo(c.x + sgn * r * 0.2, c.y);
-        ctx.quadraticCurveTo(c.x + sgn * r * 0.9, c.y - r * (0.9 + 0.5 * flap), c.x + sgn * r * 1.25, c.y - r * 0.2 * flap);
-        ctx.quadraticCurveTo(c.x + sgn * r * 0.95, c.y + r * 0.1, c.x + sgn * r * 0.75, c.y + r * 0.35);
-        ctx.quadraticCurveTo(c.x + sgn * r * 0.55, c.y + r * 0.1, c.x + sgn * r * 0.4, c.y + r * 0.4);
-        ctx.quadraticCurveTo(c.x + sgn * r * 0.3, c.y + r * 0.2, c.x + sgn * r * 0.2, c.y + r * 0.45);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-      };
-      ctx.fillStyle = '#5b2d86';
-      wing(-1); wing(1);
-      ctx.beginPath(); ctx.ellipse(c.x, c.y + r * 0.1, r * 0.3, r * 0.45, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); // ears
-      ctx.moveTo(c.x - r * 0.25, c.y - r * 0.25); ctx.lineTo(c.x - r * 0.2, c.y - r * 0.6); ctx.lineTo(c.x - r * 0.02, c.y - r * 0.38);
-      ctx.moveTo(c.x + r * 0.25, c.y - r * 0.25); ctx.lineTo(c.x + r * 0.2, c.y - r * 0.6); ctx.lineTo(c.x + r * 0.02, c.y - r * 0.38);
-      ctx.fill();
-      ctx.fillStyle = '#ffe14d';
-      for (const dx of [-0.12, 0.12]) { ctx.beginPath(); ctx.arc(c.x + dx * r, c.y - r * 0.05, r * 0.07, 0, Math.PI * 2); ctx.fill(); }
+    wizard(c, r, face, t, k) {
+      const sway = Math.sin(t / 300 + k) * r * 0.05;
+      ctx.fillStyle = '#3b3fa8'; // robe
+      ctx.beginPath();
+      ctx.moveTo(c.x - r * 0.2, c.y - r * 0.15);
+      ctx.lineTo(c.x + r * 0.2, c.y - r * 0.15);
+      ctx.lineTo(c.x + r * 0.75 + sway, c.y + r * 0.8);
+      ctx.lineTo(c.x - r * 0.75 + sway, c.y + r * 0.8);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f2d2b0'; // face
+      ctx.beginPath(); ctx.arc(c.x, c.y - r * 0.1, r * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e8e8f5'; // beard
+      ctx.beginPath(); ctx.moveTo(c.x - r * 0.28, c.y); ctx.lineTo(c.x + r * 0.28, c.y); ctx.lineTo(c.x, c.y + r * 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5b2d86'; // pointed hat
+      ctx.beginPath(); ctx.moveTo(c.x - r * 0.55, c.y - r * 0.25); ctx.lineTo(c.x + r * 0.55, c.y - r * 0.25); ctx.lineTo(c.x + r * 0.1 + sway, c.y - r * 1.15); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffe14d'; // star
+      ctx.beginPath(); ctx.arc(c.x + r * 0.02, c.y - r * 0.5, r * 0.09, 0, Math.PI * 2); ctx.fill();
     },
   };
 
@@ -956,6 +952,7 @@
     walked.clear();
     droppings.clear();
     mon.reset();
+    wizardReadyAt = 0;
     flags.length = 0;
     seenCells.fill(0);
     fogTarget.fill(1);
@@ -1030,10 +1027,44 @@
     if (anim || !settled || fireworks.active() || monstersRunning()) requestFrame();
   }
 
+  // A wizard that touches you sends you to a random cell. It then needs a few seconds to recharge.
+  let wizardReadyAt = 0;
+  function checkWizards() {
+    const now = runningMs();
+    if (now < wizardReadyAt || won) return;
+    const w = mon.list(now).find((m) => m.kind === 'wizard' && Math.hypot(m.x - pos.x, m.y - pos.y) < 0.75);
+    if (!w) return;
+    let cell = null;
+    for (let i = 0; i < 40 && !cell; i++) {
+      const n = Math.floor(hash(Math.floor(now / 50), i, 99) * width * height);
+      const c = { x: (n % width) + 1, y: Math.floor(n / width) + 1 };
+      if (Math.abs(c.x - w.x) + Math.abs(c.y - w.y) >= 4 && !(c.x === end.x && c.y === end.y)) cell = c;
+    }
+    if (!cell) return;
+    wizardReadyAt = now + 4000;
+    anim = null;
+    pos = { ...cell };
+    cam = { ...cell };
+    trail = [{ ...cell }];
+    visited.add(cell.x + ',' + cell.y);
+    mon.unhide(cell.x, cell.y);
+    for (const c of visible(grid, cell, VISION)) seenCells[(c.y - 1) * width + (c.x - 1)] = 1;
+    visionKey = null;
+    drop(cell);
+    updateVision(true);
+    if (fogOn) snapFog();
+    if (statusEl) {
+      statusEl.textContent = 'Poof! A wizard teleported you somewhere else.';
+      clearTimeout(monsterNote);
+      monsterNote = setTimeout(() => { statusEl.textContent = ''; }, 4000);
+    }
+  }
+
   function tickMonsters() {
     const out = mon.update(runningMs(), playerCell());
+    checkWizards();
     if (out.arrived && statusEl) {
-      const WHAT = { cloud: 'A black cloud drifts in. It makes you forget walls.', chomper: 'A chomper has arrived. It eats your trail.', bat: 'A bat flaps in. It eats flags.', ghost: 'A ghost has appeared.' };
+      const WHAT = { cloud: 'A black cloud drifts in. It makes you forget walls.', chomper: 'A chomper has arrived. It eats your trail and flags.', wizard: 'A wizard has appeared. If it touches you, you get teleported!', ghost: 'A ghost has appeared.' };
       statusEl.textContent = out.arrived > 1 ? 'More monsters have wandered in…' : WHAT[out.kinds[0]];
       clearTimeout(monsterNote);
       monsterNote = setTimeout(() => { statusEl.textContent = ''; }, 4000);
