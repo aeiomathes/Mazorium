@@ -3,7 +3,9 @@
 // can be compared. Size, style and seed are a pure function of the date.
 const { STYLES } = require('./generators');
 
-const SIZES = [15, 20, 25, 30];
+// Big on purpose: at least 50 x 50, width and height chosen separately.
+const MIN_SIZE = 50;
+const SIZE_SPAN = 26; // 50..75
 
 function hash(str, salt) {
   let h = 2166136261 ^ salt;
@@ -18,14 +20,13 @@ const utcDate = (now = new Date()) => now.toISOString().slice(0, 10);
 const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z'));
 
 function dailyFor(date) {
-  const size = SIZES[hash(date, 1) % SIZES.length];
   return {
     date,
-    width: size,
-    height: size,
+    width: MIN_SIZE + (hash(date, 1) % SIZE_SPAN),
+    height: MIN_SIZE + (hash(date, 4) % SIZE_SPAN),
     style: STYLES[hash(date, 2) % STYLES.length].id,
     seed: 1 + (hash(date, 3) % 999999999),
   };
 }
 
-module.exports = { dailyFor, utcDate, isDate, SIZES };
+module.exports = { dailyFor, utcDate, isDate, MIN_SIZE, SIZE_SPAN };

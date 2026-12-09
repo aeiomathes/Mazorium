@@ -4,7 +4,7 @@
       <p><a href="/maze">Gimme a maze</a> &middot; <a href="/help">How to play</a></p>
       <a class="daily-card" href="/daily">
         <span class="daily-ico" aria-hidden="true">📅</span>
-        <span><strong>Maze of the day</strong><br /><span class="dim"><%= daily.width %>&times;<%= daily.height %> &middot; <%= daily.label %> &middot; the same for everyone today</span></span>
+        <span><strong>Maze of the day</strong><br /><span class="dim"><%= daily.width %>&times;<%= daily.height %> &middot; <%= daily.label %> &middot; the same for everyone today<%= daily.played ? ' · ' + daily.played + (daily.played === 1 ? ' player' : ' players') + ' so far' : '' %></span></span>
       </a>
       <div class="demo-wrap">
         <iframe class="demo-frame" src="<%= demoSrc %>" title="A short demonstration of the game" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
