@@ -19,7 +19,7 @@
   // droppings, the wizard teleports you if it touches you, the ghost eats your trail (not the
   // droppings). The ghost and the cloud are free roamers: they ignore walls and the grid, heading
   // off in any direction and bending as they go. The ghost moves in spurts with long pauses; the
-  // cloud (fog) drifts very slowly and steadily.
+  // cloud (fog) never pauses: its speed just rises and falls slowly.
   const KINDS = ['cloud', 'chomper', 'wizard', 'ghost'];
   // The order monsters arrive in: one of each kind still to come, round and round.
   function arrivalOrder(lineup) {
@@ -28,7 +28,7 @@
     while (left.some((n) => n > 0)) left.forEach((n, i) => { if (n > 0) { out.push(KINDS[i]); left[i]--; } });
     return out;
   }
-  const CLOUD_SPEED = 0.3; // cells per tick: fog drifts very slowly
+  const CLOUD_SPEED = [0.04, 0.45]; // cells per tick, slowest and fastest: fog drifts, its speed wandering gradually
   const GHOST_SPEED = 1.1; // cells per tick, while it is moving
   const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
@@ -66,7 +66,7 @@
       m.px = m.x; m.py = m.y;
       const h = (salt) => hash(seed, m.id * 7919 + tick, salt);
       if (m.ang === undefined) { m.ang = h(51) * Math.PI * 2; m.curve = 0; }
-      let speed = m.kind === 'cloud' ? CLOUD_SPEED : GHOST_SPEED;
+      let speed = GHOST_SPEED;
       if (m.kind === 'ghost') {
         if (m.rest > 0) { m.rest--; return; }
         if (!(m.run > 0)) { // a new spurt: any heading at all
@@ -78,6 +78,10 @@
         if (!(m.run > 0)) m.rest = 3 + Math.floor(h(55) * 6); // pause 3-8 ticks, so it mostly hangs still
       } else {
         m.curve = Math.max(-0.35, Math.min(0.35, m.curve + (h(56) - 0.5) * 0.3));
+        // Never a pause, just a gradual slowing and quickening (it may nearly stop for a moment).
+        if (m.speed === undefined) m.speed = 0.22;
+        m.speed = Math.max(CLOUD_SPEED[0], Math.min(CLOUD_SPEED[1], m.speed + (h(57) - 0.5) * 0.12));
+        speed = m.speed;
       }
       m.ang += m.curve;
       let nx = m.x + Math.cos(m.ang) * speed, ny = m.y + Math.sin(m.ang) * speed;
