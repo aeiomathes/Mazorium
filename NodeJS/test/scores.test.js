@@ -79,3 +79,13 @@ test('a maze remembers at most MAX_PER_MAZE results', async () => {
   for (let i = 0; i < MAX_PER_MAZE + 5; i++) await s.record('k', { timeMs: 1000 + i, steps: 10, hints: 0 }, 8);
   assert.equal(s.count('k'), MAX_PER_MAZE);
 });
+
+test('top lists the fastest runs and ranks a time', async () => {
+  const store = createScoreStore({});
+  for (const ms of [50000, 20000, 30000]) await store.record('k', { timeMs: ms, steps: 10, hints: 0 }, 10);
+  const t = store.top('k', 2, 35000);
+  assert.deepEqual(t.best.map((r) => r.timeMs), [20000, 30000]);
+  assert.equal(t.total, 3);
+  assert.equal(t.rank, 3);
+  assert.deepEqual(store.top('nope'), { total: 0, best: [], rank: null });
+});

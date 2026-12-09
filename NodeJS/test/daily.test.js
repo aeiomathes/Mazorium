@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dailyFor, utcDate, isDate, SIZES } = require('../src/daily');
+const { dailyFor, utcDate, isDate, MIN_SIZE, SIZE_SPAN } = require('../src/daily');
 const { isStyle } = require('../src/generators');
 
 test('the same date always gives the same maze', () => {
@@ -9,16 +9,18 @@ test('the same date always gives the same maze', () => {
 });
 
 test('different dates give different mazes, all valid', () => {
-  const seen = new Set();
+  const seen = new Set(), sizes = new Set();
   const base = Date.UTC(2026, 0, 1);
   for (let i = 0; i < 400; i++) {
     const d = dailyFor(utcDate(new Date(base + i * 86400000)));
     assert.ok(isStyle(d.style));
-    assert.ok(SIZES.includes(d.width) && d.width === d.height);
+    assert.ok(d.width >= 50 && d.height >= 50 && d.width < MIN_SIZE + SIZE_SPAN && d.height < MIN_SIZE + SIZE_SPAN);
+    sizes.add(d.width + 'x' + d.height);
     assert.ok(Number.isInteger(d.seed) && d.seed >= 1 && d.seed <= 999999999);
     seen.add(d.seed);
   }
   assert.ok(seen.size > 395);
+  assert.ok(sizes.size > 100, 'sizes vary, and are not always square');
 });
 
 test('dates are UTC and validated', () => {

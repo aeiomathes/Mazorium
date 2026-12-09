@@ -745,7 +745,10 @@
     let rec = null;
     try { rec = G.recordBest(storage, G.bestKey(data) + (monstersOn ? '.monsters' : ''), game); } catch (e) { /* storage unavailable */ }
     showWin(rec);
-    submitScore().then(renderComparison);
+    submitScore().then((cmp) => {
+      renderComparison(cmp);
+      window.dispatchEvent(new CustomEvent('mazorium:finished', { detail: { timeMs: Math.round(G.elapsed(game, 0)), steps: game.steps, hints: game.hints, monsters: monstersOn } }));
+    });
     requestFrame();
   }
 

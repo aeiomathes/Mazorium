@@ -73,8 +73,9 @@ function createApp({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'dat
     const style = STYLES[Math.floor(Math.random() * STYLES.length)].id;
     const seed = 1 + Math.floor(Math.random() * 2147483646);
     const today = dailyFor(utcDate());
+    const played = scores.count(mazeKey(today)) + scores.count(mazeKey({ ...today, monsters: true }));
     res.render('index', {
-      daily: { ...today, label: STYLES.find((s) => s.id === today.style).label }, demoSrc: `/maze?width=10&height=10&style=${style}&seed=${seed}&demo=1` });
+      daily: { ...today, played, label: STYLES.find((s) => s.id === today.style).label }, demoSrc: `/maze?width=10&height=10&style=${style}&seed=${seed}&demo=1` });
   });
 
   // Rendered maze page (replaces the MVC Maze/AMaze action)
@@ -87,6 +88,14 @@ function createApp({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'dat
   app.get('/api/daily', (req, res) => {
     res.set('Cache-Control', 'no-store');
     res.json(dailyFor(utcDate()));
+  });
+  // Today's fastest runs (anonymous: just time, steps and hints). Runs with monsters are listed apart.
+  app.get('/api/daily/best', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const d = dailyFor(utcDate());
+    const monsters = req.query.monsters === '1';
+    const mine = Number.isFinite(Number(req.query.mine)) && req.query.mine !== undefined ? Math.round(Number(req.query.mine)) : null;
+    res.json({ date: d.date, monsters, ...scores.top(mazeKey({ ...d, monsters }), 10, mine) });
   });
 
   app.get('/maze', (req, res) => {

@@ -199,3 +199,24 @@ test('the landing page and the New maze menu link to the maze of the day', async
   assert.match(await (await fetch(base + '/')).text(), /href="\/daily"/);
   assert.match(await (await fetch(base + '/maze?width=8&height=8&seed=3')).text(), /href="\/daily"/);
 });
+
+test('maze of the day: today\'s best times, ranked, with monster runs kept apart', async () => {
+  const { dailyFor, utcDate } = require('../src/daily');
+  const d = dailyFor(utcDate());
+  assert.ok(d.width >= 50 && d.height >= 50);
+  const maze = new Maze(d.width, d.height, d.seed, d.style);
+  maze.generate();
+  const optimal = maze.findPathBFS().length - 1;
+  const send = (extra) => fetch(base + '/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ width: d.width, height: d.height, style: d.style, seed: d.seed, steps: optimal + 5, hints: 0, ...extra }) });
+  assert.equal((await send({ timeMs: 90000 })).status, 200);
+  assert.equal((await send({ timeMs: 60000 })).status, 200);
+  assert.equal((await send({ timeMs: 70000, monsters: true })).status, 200);
+  let best = await (await fetch(base + '/api/daily/best?mine=75000')).json();
+  assert.equal(best.total, 2);
+  assert.deepEqual(best.best.map((r) => r.timeMs), [60000, 90000]);
+  assert.equal(best.rank, 2);
+  best = await (await fetch(base + '/api/daily/best?monsters=1')).json();
+  assert.equal(best.total, 1);
+  assert.equal(best.rank, null);
+  assert.match(await (await fetch(base + '/')).text(), /3 players so far/);
+});

@@ -213,4 +213,11 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .daily-banner .dim { opacity: .75; }
 .menu-link { display: block; padding: .5rem .7rem; color: #f1e5c8; text-decoration: none; border-radius: 8px; font-weight: bold; }
 .menu-link:hover { background: rgba(255,255,255,.1); }
-body.max .daily-banner { display: none; }
+body.max .daily-banner, body.max .daily-best { display: none; }
+.daily-best { max-width: 460px; margin: 0 auto .8rem; padding: .4rem .9rem; font-size: .92rem; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; }
+.daily-best summary { cursor: pointer; text-align: center; }
+.daily-best ol { margin: .4rem 0; padding: 0; list-style: none; text-align: left; font-variant-numeric: tabular-nums; }
+.daily-best li { display: grid; grid-template-columns: 2rem 1fr auto; gap: .5rem; padding: .15rem .3rem; border-radius: 6px; }
+.daily-best li.me { background: color-mix(in srgb, var(--ui-accent, #ffd98a) 28%, transparent); font-weight: bold; }
+.daily-best .dim { opacity: .75; }
+.daily-best p { margin: .3rem 0; text-align: center; }

@@ -81,6 +81,15 @@ function createScoreStore({ dir } = {}) {
     },
     size: () => mazes.size,
     count: (key) => (mazes.get(key) || []).length,
+    // The fastest runs on a maze (time, then steps), plus where a given time would rank.
+    top(key, n = 10, mineMs = null) {
+      const all = (mazes.get(key) || []).slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      return {
+        total: all.length,
+        best: all.slice(0, n).map(([timeMs, steps, hints]) => ({ timeMs, steps, hints })),
+        rank: mineMs === null ? null : all.filter((r) => r[0] < mineMs).length + 1,
+      };
+    },
   };
 }
 

@@ -51,7 +51,11 @@
       </form>
 
 <% if (daily) { %>      <p class="daily-banner">📅 <strong>Maze of the day</strong> &middot; <%= daily.date %><%= daily.today ? '' : ' (an earlier day)' %> &middot; <span class="dim">everyone gets this maze, so try for a good time</span></p>
-<% } %><% if (demo) { %>      <div id="demo-caption" class="demo-caption" aria-hidden="true"></div>
+<% if (daily.today) { %>      <details id="daily-best" class="daily-best" open>
+        <summary>Today's best times</summary>
+        <div class="daily-best-body" aria-live="polite">Loading&hellip;</div>
+      </details>
+<% } %><% } %><% if (demo) { %>      <div id="demo-caption" class="demo-caption" aria-hidden="true"></div>
 <% } %>      <p id="hud" class="hud" aria-live="off"></p>
       <div class="sheet">
         <canvas id="maze-canvas" aria-label="Maze. Use the arrow keys to move."></canvas>
@@ -105,5 +109,6 @@
     <script src="/game.js"></script>
     <script src="/fireworks.js"></script>
     <script src="/maze.js"></script>
-<% if (demo) { %>    <script src="/demo.js"></script>
+<% if (daily && daily.today) { %>    <script src="/daily.js"></script>
+<% } %><% if (demo) { %>    <script src="/demo.js"></script>
 <% } %><%- include('partials/foot') %>
