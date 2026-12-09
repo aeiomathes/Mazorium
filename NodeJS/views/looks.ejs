@@ -1,0 +1,12 @@
+<%- include('partials/head', { title }) %>
+    <main class="wide doc">
+      <h1>Contributed looks</h1>
+      <p class="lead">Looks made by other players. Add the ones you like to your own list and pick them from the <strong>Look</strong> menu in a maze. Looks are shared anonymously.</p>
+      <p class="looks-actions"><a class="btn" href="/looks/new">Contribute a look</a> <a href="/maze">&larr; Back to a maze</a></p>
+      <p id="looks-status" class="looks-status" aria-live="polite">Loading&hellip;</p>
+      <div id="looks-grid" class="looks-grid"></div>
+    </main>
+    <script src="/looks-core.js"></script>
+    <script src="/looks.js"></script>
+    <script src="/looks-viewer.js"></script>
+<%- include('partials/foot') %>

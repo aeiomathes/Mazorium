@@ -5,6 +5,7 @@ const { Maze } = require('./src/maze');
 const { renderAscii } = require('./src/render');
 const { STYLES, isStyle } = require('./src/generators');
 const { createScoreStore, mazeKey } = require('./src/scores');
+const { createLookStore } = require('./src/looks');
 
 const MAX_UI_SIZE = 100; // the original form capped the UI at 40x40; zoom makes bigger mazes usable
 
@@ -61,6 +62,7 @@ function createApp({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'dat
   const app = express();
   app.set('trust proxy', 1); // behind Caddy: req.ip is the visitor, used only for rate limiting
   const scores = createScoreStore({ dir: dataDir });
+  const looks = createLookStore({ dir: dataDir });
   app.set('views', path.join(__dirname, 'views'));
   app.set('view engine', 'ejs');
   app.use(express.static(path.join(__dirname, 'public')));
@@ -117,6 +119,20 @@ function createApp({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'dat
     if (!result) return res.status(400).json({ error: 'invalid result' });
     try {
       res.json(await scores.record(result.key, result.mine, result.optimal));
+    } catch (e) {
+      res.status(500).json({ error: 'could not save' });
+    }
+  });
+
+  // Shared looks: a viewer, an editor, and a small anonymous list.
+  app.get('/looks', (req, res) => res.render('looks', { title: 'Contributed looks' }));
+  app.get('/looks/new', (req, res) => res.render('look-editor', { title: 'Make a look' }));
+  app.get('/api/looks', (req, res) => res.json({ looks: looks.list() }));
+  app.post('/api/looks', rateLimiter(6), express.json({ limit: '1kb' }), async (req, res) => {
+    try {
+      const out = await looks.add(req.body);
+      if (out.problems) return res.status(400).json({ error: out.problems[0], problems: out.problems });
+      res.status(out.added ? 201 : 200).json(out);
     } catch (e) {
       res.status(500).json({ error: 'could not save' });
     }
