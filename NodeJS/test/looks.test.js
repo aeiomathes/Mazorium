@@ -50,3 +50,33 @@ test('the store keeps looks, dedupes, persists and lists newest first', async ()
   assert.equal(createLookStore({ dir }).size(), 2);
   assert.ok(MAX_LOOKS > 10);
 });
+
+test('names: cleaned, editable and made unique with a number', async () => {
+  assert.equal(Looks.cleanName('  Mossy   <b>Lantern</b>!! '), 'Mossy bLanternb');
+  assert.equal(Looks.cleanName('😀'), '');
+  assert.equal(Looks.cleanName("Dave's look-1"), "Dave's look-1");
+  assert.ok(Looks.cleanName('x'.repeat(60)).length <= Looks.MAX_NAME);
+
+  const store = createLookStore({ dir: tmp() });
+  const a = await store.add(good, 'Moonrise');
+  const b = await store.add({ ...good, font: 'mono' }, 'moonrise'); // same name ignoring case
+  const c = await store.add({ ...good, font: 'sans' }, 'Moonrise');
+  const d = await store.add({ ...good, font: 'hand' }); // no name: generated
+  assert.equal(a.look.name, 'Moonrise');
+  assert.equal(b.look.name, 'moonrise 2');
+  assert.equal(c.look.name, 'Moonrise 3');
+  assert.equal(d.look.name, Looks.nameOf({ ...good, font: 'hand' }));
+  assert.equal((await store.add(good, 'Other')).look.name, 'Moonrise'); // same look again: keeps its name
+});
+
+test('names survive a restart, and old lines without a name get one', async () => {
+  const dir = tmp();
+  const s1 = createLookStore({ dir });
+  await s1.add(good, 'Teal Dream');
+  fs.appendFileSync(path.join(dir, 'looks.jsonl'), JSON.stringify([Looks.idOf({ ...good, font: 'mono' }), { ...good, font: 'mono' }]) + '\n');
+  const s2 = createLookStore({ dir });
+  const names = s2.list().map((l) => l.name);
+  assert.ok(names.includes('Teal Dream'));
+  assert.equal(names.length, 2);
+  assert.equal(new Set(names.map((n) => n.toLowerCase())).size, 2);
+});

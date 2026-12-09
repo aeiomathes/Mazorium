@@ -86,7 +86,7 @@
   // Looks the visitor added from the shared list are skins too, with ids like "c:<id>".
   const Looks = window.MazeLooks;
   const mineLooks = new Map();
-  if (Looks && !DEMO) for (const m of Looks.mine.get()) mineLooks.set('c:' + m.id, Looks.buildSkin(m.recipe));
+  if (Looks && !DEMO) for (const m of Looks.mine.get()) mineLooks.set('c:' + m.id, Looks.buildSkin(m.recipe, m.name));
   const getSkin = (id) => SKINS[id] || mineLooks.get(id);
   let skin = SKINS[DEFAULT_SKIN];
   let skinId = DEFAULT_SKIN;

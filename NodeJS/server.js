@@ -130,7 +130,9 @@ function createApp({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'dat
   app.get('/api/looks', (req, res) => res.json({ looks: looks.list() }));
   app.post('/api/looks', rateLimiter(6), express.json({ limit: '1kb' }), async (req, res) => {
     try {
-      const out = await looks.add(req.body);
+      // { recipe, name }; a bare recipe (older pages) is accepted too and gets a generated name.
+      const body = req.body && req.body.recipe ? req.body : { recipe: req.body };
+      const out = await looks.add(body.recipe, body.name);
       if (out.problems) return res.status(400).json({ error: out.problems[0], problems: out.problems });
       res.status(out.added ? 201 : 200).json(out);
     } catch (e) {

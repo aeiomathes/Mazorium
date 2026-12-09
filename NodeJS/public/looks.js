@@ -11,11 +11,13 @@
   const TRAIL = [[3.5, 0.5], [4.5, 0.5], [4.5, 1.5]];
 
   function draw(canvas, skin) {
-    const w = canvas.width, h = canvas.height, g = canvas.getContext('2d');
-    const cs = Math.min((w - 16) / 8, (h - 16) / 5), ox = (w - cs * 8) / 2, oy = (h - cs * 5) / 2;
-    g.clearRect(0, 0, w, h);
+    const w = canvas.width, fullH = canvas.height, g = canvas.getContext('2d');
+    const strip = Math.round(fullH * 0.2); // room below the maze for the accent sample
+    const h = fullH - strip;
+    const cs = Math.min((w - 16) / 8, (h - 12) / 5), ox = (w - cs * 8) / 2, oy = (h - cs * 5) / 2;
+    g.clearRect(0, 0, w, fullH);
     g.fillStyle = skin.paper;
-    g.fillRect(0, 0, w, h);
+    g.fillRect(0, 0, w, fullH);
     if (skin.texture === 'grid') {
       g.strokeStyle = skin.mark; g.globalAlpha = 0.08; g.lineWidth = 1; g.beginPath();
       for (let x = 0; x < w; x += 14) { g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); }
@@ -53,6 +55,19 @@
     const [ex, ey] = P([7.5, 4.5]);
     g.strokeStyle = skin.mark; g.lineWidth = cs * 0.07;
     g.beginPath(); g.moveTo(ex - cs * 0.12, ey - cs * 0.12); g.lineTo(ex + cs * 0.12, ey + cs * 0.12); g.moveTo(ex + cs * 0.12, ey - cs * 0.12); g.lineTo(ex - cs * 0.12, ey + cs * 0.12); g.stroke();
+
+    // The accent colour: the "You escaped!" heading and the buttons on the results card.
+    const my = h + strip / 2;
+    g.fillStyle = skin.ui.border; g.globalAlpha = 0.35; g.fillRect(ox, h + 2, cs * 8, 1); g.globalAlpha = 1;
+    g.fillStyle = skin.ui.accent;
+    g.font = '600 ' + Math.round(strip * 0.5) + 'px ' + skin.ui.font;
+    g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.save(); g.shadowColor = skin.ui.glow; g.shadowBlur = 8; g.fillText('You escaped!', ox, my + 2); g.restore();
+    const bw = cs * 1.9, bh = strip * 0.6, bx = ox + cs * 8 - bw;
+    g.fillStyle = skin.ui.btn;
+    g.beginPath(); g.roundRect ? g.roundRect(bx, my - bh / 2 + 2, bw, bh, bh / 2) : g.rect(bx, my - bh / 2 + 2, bw, bh); g.fill();
+    g.fillStyle = skin.ui.btnText; g.font = Math.round(strip * 0.32) + 'px ' + skin.ui.font; g.textAlign = 'center';
+    g.fillText('Play again', bx + bw / 2, my + 2);
   }
   root.LookPreview = { draw };
 })(window);
