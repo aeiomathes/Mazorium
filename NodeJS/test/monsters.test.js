@@ -183,7 +183,7 @@ test('ghosts and clouds drift through walls; the others keep to the passages', (
   assert.ok(crossings([0, 0, 0, 1]) > 0, 'the ghost went through a wall');
   assert.ok(pauses([0, 0, 0, 1]) > 150, 'the ghost is still most of the time');
   assert.equal(pauses([0, 1, 0, 0]), 0, 'a chomper never stops');
-  assert.ok(crossings([1, 0, 0, 0]) > 0 && pauses([1, 0, 0, 0]) > 100, 'a cloud drifts through walls, slowly');
+  assert.ok(crossings([1, 0, 0, 0]) > 0 && pauses([1, 0, 0, 0]) < 280, 'a cloud drifts through walls, never frozen');
   assert.equal(crossings([0, 1, 0, 0]), 0, 'a chomper never does');
 });
 

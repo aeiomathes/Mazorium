@@ -488,7 +488,23 @@
     if (!monstersOn) return;
     const t = performance.now();
     const outline = isDarkHex(skin.paper) ? 'rgba(235,235,245,0.9)' : 'rgba(20,20,30,0.9)';
-    for (const m of mon.list(runningMs())) {
+    const all = mon.list(runningMs());
+    // Each cloud trails a soft patch of fog showing how far its influence reaches.
+    const fogRgb = isDarkHex(skin.paper) ? '215,215,235' : '90,90,115';
+    for (const m of all) {
+      if (m.kind !== 'cloud') continue;
+      const c = center({ x: m.x, y: m.y });
+      const R = cs * 2.7;
+      const g = ctx.createRadialGradient(c.x, c.y, cs * 0.3, c.x, c.y, R);
+      g.addColorStop(0, `rgba(${fogRgb},0.26)`);
+      g.addColorStop(0.55, `rgba(${fogRgb},0.15)`);
+      g.addColorStop(1, `rgba(${fogRgb},0)`);
+      ctx.save();
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    for (const m of all) {
       const c = center({ x: m.x, y: m.y });
       const r = cs * 0.32;
       const face = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[m.dir];

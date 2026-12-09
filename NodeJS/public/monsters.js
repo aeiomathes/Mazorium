@@ -15,10 +15,11 @@
   const DEFAULT_LINEUP = [1, 1, 1, 1]; // how many of each kind, in KINDS order
   const ERASE_RADIUS = 2; // cells, in every direction, around a monster
   const MIN_SPAWN_DISTANCE = 4; // don't appear right on top of the player
-  // Each arrival is the next kind. The cloud makes you forget walls, the chomper eats your flags and droppings,
-  // the wizard teleports you if it touches you, the ghost eats your trail (not the droppings);
-  // the ghost drifts through walls in spurts and the cloud
-  // (fog) drifts through them very slowly and steadily.
+  // Each arrival is the next kind. The cloud makes you forget walls, the chomper eats your flags and
+  // droppings, the wizard teleports you if it touches you, the ghost eats your trail (not the
+  // droppings). The ghost and the cloud are free roamers: they ignore walls and the grid, heading
+  // off in any direction and bending as they go. The ghost moves in spurts with long pauses; the
+  // cloud (fog) never pauses: its speed just rises and falls slowly.
   const KINDS = ['cloud', 'chomper', 'wizard', 'ghost'];
   // The order monsters arrive in: one of each kind still to come, round and round.
   function arrivalOrder(lineup) {
@@ -27,7 +28,8 @@
     while (left.some((n) => n > 0)) left.forEach((n, i) => { if (n > 0) { out.push(KINDS[i]); left[i]--; } });
     return out;
   }
-  const CLOUD_PERIOD = 4; // ticks per cell: fog drifts very slowly
+  const CLOUD_SPEED = [0.04, 0.45]; // cells per tick, slowest and fastest: fog drifts, its speed wandering gradually
+  const GHOST_SPEED = 1.1; // cells per tick, while it is moving
   const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
   function hash(a, b, c) {
@@ -57,34 +59,41 @@
       return c;
     }
 
-    // The ghost drifts through walls, but in spurts: it picks a direction, floats that way for a few
-    // cells, then hangs motionless for a few ticks before choosing again.
-    function driftMove(m, tick) {
+    // Free roaming, through walls and in any direction. The heading turns a little every tick, and
+    // the turning itself wanders, so the path bends in arcs. The ghost goes in spurts (a few ticks
+    // moving, then a longer pause); the cloud never stops. Bounces softly off the edge.
+    function roamMove(m, tick) {
       m.px = m.x; m.py = m.y;
-      if (m.rest > 0) { m.rest--; return; }
-      const inside = (x, y) => x >= 1 && x <= width && y >= 1 && y <= height;
-      if (!(m.run > 0)) {
-        const dirs = Object.keys(VEC).filter((d) => inside(m.x + VEC[d][0], m.y + VEC[d][1]));
-        m.gdir = dirs[Math.floor(hash(seed, m.id * 7919 + tick, 31) * dirs.length)];
-        m.run = 1 + Math.floor(hash(seed, m.id * 7919 + tick, 32) * 3); // 1-3 cells
+      const h = (salt) => hash(seed, m.id * 7919 + tick, salt);
+      if (m.ang === undefined) { m.ang = h(51) * Math.PI * 2; m.curve = 0; }
+      let speed = GHOST_SPEED;
+      if (m.kind === 'ghost') {
+        if (m.rest > 0) { m.rest--; return; }
+        if (!(m.run > 0)) { // a new spurt: any heading at all
+          m.ang = h(52) * Math.PI * 2;
+          m.curve = (h(53) - 0.5) * 0.5;
+          m.run = 1 + Math.floor(h(54) * 3);
+        }
+        m.run--;
+        if (!(m.run > 0)) m.rest = 3 + Math.floor(h(55) * 6); // pause 3-8 ticks, so it mostly hangs still
+      } else {
+        m.curve = Math.max(-0.35, Math.min(0.35, m.curve + (h(56) - 0.5) * 0.3));
+        // Never a pause, just a gradual slowing and quickening (it may nearly stop for a moment).
+        if (m.speed === undefined) m.speed = 0.22;
+        m.speed = Math.max(CLOUD_SPEED[0], Math.min(CLOUD_SPEED[1], m.speed + (h(57) - 0.5) * 0.12));
+        speed = m.speed;
       }
-      const nx = m.x + VEC[m.gdir][0], ny = m.y + VEC[m.gdir][1];
-      if (!inside(nx, ny)) m.run = 0;
-      else { m.x = nx; m.y = ny; m.dir = m.gdir; m.run--; }
-      if (!(m.run > 0)) m.rest = 3 + Math.floor(hash(seed, m.id * 7919 + tick, 33) * 6); // pause 3-8 ticks, so it mostly hangs still
-    }
-
-    // Fog: one cell every few ticks, through walls, mostly carrying on the way it was going.
-    function cloudMove(m, tick) {
-      const inside = (x, y) => x >= 1 && x <= width && y >= 1 && y <= height;
-      const dirs = Object.keys(VEC).filter((d) => inside(m.x + VEC[d][0], m.y + VEC[d][1]));
-      const keep = m.gdir && dirs.includes(m.gdir) && hash(seed, m.id * 7919 + tick, 41) < 0.7;
-      const d = keep ? m.gdir : dirs[Math.floor(hash(seed, m.id * 7919 + tick, 42) * dirs.length)];
-      m.px = m.x; m.py = m.y; m.x += VEC[d][0]; m.y += VEC[d][1]; m.dir = d; m.gdir = d;
+      m.ang += m.curve;
+      let nx = m.x + Math.cos(m.ang) * speed, ny = m.y + Math.sin(m.ang) * speed;
+      if (nx < 1 || nx > width) { m.ang = Math.PI - m.ang; nx = Math.max(1, Math.min(width, nx)); }
+      if (ny < 1 || ny > height) { m.ang = -m.ang; ny = Math.max(1, Math.min(height, ny)); }
+      m.x = nx; m.y = ny;
+      const c = Math.cos(m.ang), s = Math.sin(m.ang);
+      m.dir = Math.abs(c) > Math.abs(s) ? (c > 0 ? 'right' : 'left') : (s > 0 ? 'down' : 'up');
     }
 
     function move(m, tick) {
-      if (m.kind === 'ghost') return driftMove(m, tick);
+      if (m.kind === 'ghost' || m.kind === 'cloud') return roamMove(m, tick);
       const options = Object.keys(VEC).filter((d) => canMove(m.x, m.y, d));
       if (!options.length) return;
       const next = options.map((d) => ({ d, x: m.x + VEC[d][0], y: m.y + VEC[d][1] }));
@@ -100,7 +109,7 @@
       if (m.kind !== 'cloud') return;
       for (let dy = -ERASE_RADIUS; dy <= ERASE_RADIUS; dy++) {
         for (let dx = -ERASE_RADIUS; dx <= ERASE_RADIUS; dx++) {
-          const x = m.x + dx, y = m.y + dy;
+          const x = Math.round(m.x) + dx, y = Math.round(m.y) + dy;
           if (x >= 1 && x <= width && y >= 1 && y <= height) hidden.add(key(x, y));
         }
       }
@@ -116,13 +125,13 @@
       for (let t = lastTick + 1; t <= Math.min(tick, lastTick + 2000); t++) {
         const now = t * MOVE_MS;
         for (const m of monsters) {
-          m.since = (m.since || 0) + 1;
-          if (m.kind !== 'cloud') move(m, t);
-          else if (m.since >= CLOUD_PERIOD) { cloudMove(m, t); m.since = 0; }
-          hideAround(m); if (onVisit) onVisit(m.kind, m.x, m.y); }
+          move(m, t);
+          hideAround(m);
+          if (onVisit) onVisit(m.kind, Math.round(m.x), Math.round(m.y));
+        }
         while (spawned < order.length && spawnAt(spawned) <= now) {
           const c = spawnCell(spawned, now, player);
-          monsters.push({ id: spawned + 1, kind: order[spawned], since: 0, x: c.x, y: c.y, px: c.x, py: c.y, dir: 'right' });
+          monsters.push({ id: spawned + 1, kind: order[spawned], x: c.x, y: c.y, px: c.x, py: c.y, dir: 'right' });
           hideAround(monsters[monsters.length - 1]);
           if (onVisit) onVisit(monsters[monsters.length - 1].kind, c.x, c.y);
           kinds.push(order[spawned]);
@@ -135,13 +144,10 @@
       return { arrived, changed, kinds };
     }
 
-    // Where each monster is at `elapsedMs`, between its last cell and the one it is moving to.
+    // Where each monster is at `elapsedMs`, between its last position and the next.
     function list(elapsedMs) {
-      const f0 = Math.max(0, Math.min(1, (elapsedMs - lastTick * MOVE_MS) / MOVE_MS));
-      return monsters.map((m) => {
-        const f = m.kind === 'cloud' ? Math.min(1, ((m.since || 0) + f0) / CLOUD_PERIOD) : f0;
-        return { id: m.id, kind: m.kind, x: m.px + (m.x - m.px) * f, y: m.py + (m.y - m.py) * f, dir: m.dir };
-      });
+      const f = Math.max(0, Math.min(1, (elapsedMs - lastTick * MOVE_MS) / MOVE_MS));
+      return monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.px + (m.x - m.px) * f, y: m.py + (m.y - m.py) * f, dir: m.dir }));
     }
 
     return {
