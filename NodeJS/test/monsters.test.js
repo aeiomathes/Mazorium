@@ -129,8 +129,8 @@ test('each arrival is the next kind, and only the cloud erases walls', () => {
   const t0 = firstAt(optimal);
   m.update(t0 + INTERVAL_MS * 4, { x: 1, y: 1 });
   assert.deepEqual(m.list(0).map((x) => x.kind), KINDS);
-  assert.deepEqual(KINDS.slice(0, 3), ['cloud', 'chomper', 'bat']);
-  assert.ok(visits.some((v) => v.kind === 'bat'), 'visits are reported');
+  assert.deepEqual(KINDS.slice(0, 3), ['cloud', 'chomper', 'wizard']);
+  assert.ok(visits.some((v) => v.kind === 'wizard'), 'visits are reported');
   const cloudless = createMonsters({ width: w, height: h, seed: 3, canMove: (x, y, d) => grid.canMove(x, y, d), start, optimal });
   cloudless.update(t0 + INTERVAL_MS * 4, { x: 1, y: 1 });
   assert.ok(cloudless.hiddenCount() > 0);
