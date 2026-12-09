@@ -73,8 +73,16 @@
     return ADJ[a % ADJ.length] + ' ' + NOUN[n % NOUN.length];
   }
 
+  // A name a visitor typed: letters, digits, spaces, apostrophes and hyphens, up to 24 characters.
+  // Returns the cleaned name, or '' when nothing usable is left (the generated name is used then).
+  const MAX_NAME = 24;
+  function cleanName(s) {
+    if (typeof s !== 'string') return '';
+    return s.normalize('NFC').replace(/[^\p{L}\p{N} '\u2019-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME).trim();
+  }
+
   // Expand a recipe into the full skin object maze.js and the previews draw with.
-  function buildSkin(r) {
+  function buildSkin(r, name) {
     const paper = rgb(r.paper), wall = rgb(r.wall), trail = rgb(r.trail), cursor = rgb(r.cursor), accent = rgb(r.accent);
     const dark = lum(paper) < 0.3;
     const w = { thin: 0.8, normal: 1, bold: 1.5 }[r.weight];
@@ -87,7 +95,7 @@
     ];
     const darker = mix(paper, [0, 0, 0], 0.55);
     return {
-      label: nameOf(r),
+      label: cleanName(name) || nameOf(r),
       custom: true,
       ui: {
         bg: rgba(paper, 0.94), border: r.wall, text: bestText(r.paper), accent: r.accent,
@@ -140,14 +148,15 @@
       try { const l = JSON.parse(localStorage.getItem(MINE_KEY) || '[]'); return Array.isArray(l) ? l.filter((x) => x && typeof x.id === 'string' && !check(x.recipe).length) : []; } catch (e) { return []; }
     },
     set(list) { try { localStorage.setItem(MINE_KEY, JSON.stringify(list)); } catch (e) { /* storage unavailable */ } },
-    add(recipe) {
+    add(recipe, name) {
       const id = idOf(recipe), list = mine.get();
-      if (!list.some((x) => x.id === id)) { list.push({ id, recipe }); mine.set(list.slice(-50)); }
+      const found = list.find((x) => x.id === id);
+      if (!found) { list.push({ id, recipe, name: cleanName(name) || nameOf(recipe) }); mine.set(list.slice(-50)); }
       return id;
     },
     remove(id) { mine.set(mine.get().filter((x) => x.id !== id)); },
     has(id) { return mine.get().some((x) => x.id === id); },
   };
 
-  return { COLOR_KEYS, CHOICES, FONTS, LABELS, check, idOf, nameOf, buildSkin, randomRecipe, contrast, mine };
+  return { MAX_NAME, cleanName, COLOR_KEYS, CHOICES, FONTS, LABELS, check, idOf, nameOf, buildSkin, randomRecipe, contrast, mine };
 });

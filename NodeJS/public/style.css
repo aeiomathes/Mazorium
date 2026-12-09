@@ -195,7 +195,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .editor { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.4rem; text-align: left; align-items: start; }
 .editor-form { display: grid; gap: .7rem; }
 .editor-form label { display: flex; justify-content: space-between; align-items: center; gap: .8rem; }
-.editor-form select { font: inherit; padding: .3rem .5rem; color: #f1e5c8; background: #3a2a1b; border: 1px solid #8a6b3d; border-radius: 6px; }
+.editor-form select, .editor-form input[type="text"] { font: inherit; padding: .3rem .5rem; color: #f1e5c8; background: #3a2a1b; border: 1px solid #8a6b3d; border-radius: 6px; }
 .editor-colors { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .color-field { justify-content: flex-start !important; }
 .color-field input { width: 2.6rem; height: 2.2rem; padding: 0; border: 1px solid #8a6b3d; border-radius: 6px; background: none; cursor: pointer; }

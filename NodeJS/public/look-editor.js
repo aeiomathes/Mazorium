@@ -31,11 +31,16 @@
     for (const k of Object.keys(L.CHOICES)) form.elements[k].value = r[k];
     refresh();
   }
+  const nameInput = document.getElementById('name');
+  let nameEdited = false; // until the visitor types a name, it follows the generated one
+  const lookName = (r) => L.cleanName(nameInput.value) || L.nameOf(r);
+  nameInput.addEventListener('input', () => { nameEdited = true; });
   function refresh() {
     const r = read(), problems = L.check(r);
-    window.LookPreview.draw(canvas, L.buildSkin(r));
+    if (!nameEdited) nameInput.value = L.nameOf(r);
+    window.LookPreview.draw(canvas, L.buildSkin(r, lookName(r)));
     canvas.style.fontFamily = L.FONTS[r.font];
-    nameEl.textContent = L.nameOf(r);
+    nameEl.textContent = lookName(r);
     nameEl.style.fontFamily = L.FONTS[r.font];
     problemsEl.replaceChildren(...problems.map((p) => Object.assign(document.createElement('li'), { textContent: p })));
     for (const b of buttons) b.disabled = problems.length > 0;
@@ -45,7 +50,8 @@
   document.getElementById('surprise').addEventListener('click', () => write(L.randomRecipe()));
 
   document.getElementById('just-me').addEventListener('click', () => {
-    const id = L.mine.add(read());
+    const r0 = read();
+    const id = L.mine.add(r0, lookName(r0));
     try { localStorage.setItem('mazorium.skin', 'c:' + id); } catch (e) { /* ignore */ }
     location.href = '/maze';
   });
@@ -54,11 +60,11 @@
     for (const b of buttons) b.disabled = true;
     statusEl.textContent = 'Sending…';
     try {
-      const res = await fetch('/api/looks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) });
+      const res = await fetch('/api/looks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipe: r, name: lookName(r) }) });
       const out = await res.json();
       if (!res.ok) throw new Error(out.error || 'Could not share the look.');
-      L.mine.add(r);
-      statusEl.textContent = (out.added ? 'Shared! ' : 'Someone already shared this one. ') + 'It is in your looks too.';
+      L.mine.add(r, out.look.name);
+      statusEl.textContent = out.added ? `Shared as "${out.look.name}". It is in your looks too.` : `Someone already shared this exact look as "${out.look.name}". It is in your looks now.`;
       setTimeout(() => { location.href = '/looks'; }, 900);
     } catch (e) {
       statusEl.textContent = e.message;

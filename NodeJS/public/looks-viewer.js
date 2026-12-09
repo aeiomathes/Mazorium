@@ -5,12 +5,12 @@
   const status = document.getElementById('looks-status');
 
   function card(look) {
-    const skin = L.buildSkin(look.recipe);
+    const skin = L.buildSkin(look.recipe, look.name);
     const el = document.createElement('article');
     el.className = 'look-card';
     el.style.setProperty('--card-font', skin.ui.font);
     const canvas = document.createElement('canvas');
-    canvas.width = 360; canvas.height = 225;
+    canvas.width = 360; canvas.height = 270;
     canvas.setAttribute('aria-label', 'Preview of ' + look.name);
     const name = document.createElement('h2');
     name.textContent = look.name;
@@ -21,9 +21,9 @@
     use.textContent = 'Use now';
     use.className = 'primary';
     const sync = () => { add.textContent = L.mine.has(look.id) ? '✓ In my looks (remove)' : 'Add to my looks'; };
-    add.addEventListener('click', () => { L.mine.has(look.id) ? L.mine.remove(look.id) : L.mine.add(look.recipe); sync(); });
+    add.addEventListener('click', () => { L.mine.has(look.id) ? L.mine.remove(look.id) : L.mine.add(look.recipe, look.name); sync(); });
     use.addEventListener('click', () => {
-      L.mine.add(look.recipe);
+      L.mine.add(look.recipe, look.name);
       try { localStorage.setItem('mazorium.skin', 'c:' + look.id); } catch (e) { /* ignore */ }
       location.href = '/maze';
     });
