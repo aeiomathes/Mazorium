@@ -108,7 +108,15 @@
   const monstersBox = document.getElementById('monsters');
   let monstersOn = false;
   try { monstersOn = !DEMO && storage.getItem('mazorium.monsters') === '1'; } catch (e) { /* storage unavailable */ }
-  const mon = Monsters.createMonsters({ width, height, seed, canMove: (x, y, d) => grid.canMove(x, y, d), start: data.start, optimal: game.optimal });
+  const mon = Monsters.createMonsters({ width, height, seed, canMove: (x, y, d) => grid.canMove(x, y, d), start: data.start, optimal: game.optimal,
+    onVisit(kind, x, y) {
+      if (kind === 'bat') { for (let i = flags.length - 1; i >= 0; i--) if (flags[i].x === x && flags[i].y === y) flags.splice(i, 1); }
+      else if (kind === 'chomper') {
+        droppings.delete(x + ',' + y);
+        for (const [k, [a, b]] of [...walked]) if ((a.x === x && a.y === y) || (b.x === x && b.y === y)) walked.delete(k);
+      }
+    },
+  });
   let monsterNote = 0;
   const monstersRunning = () => monstersOn && !won && !G.isPaused(game) && game.startedAt !== null;
   const playerCell = () => ({ x: Math.round(pos.x), y: Math.round(pos.y) });
@@ -346,7 +354,7 @@
   }
 
   // Four kinds, one per monster: a ghost, a little black cloud, a chomper and a bat.
-  const MONSTER_KINDS = ['ghost', 'cloud', 'chomper', 'bat'];
+  const MONSTER_KINDS = Monsters.KINDS;
   const isDarkHex = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 110; };
 
   const MONSTER_DRAW = {
@@ -477,7 +485,7 @@
       ctx.strokeStyle = outline;
       ctx.lineWidth = Math.max(1, cs * 0.04);
       ctx.lineJoin = 'round';
-      MONSTER_DRAW[MONSTER_KINDS[(m.id - 1) % MONSTER_KINDS.length]](c, r, face, t, m.id);
+      MONSTER_DRAW[m.kind](c, r, face, t, m.id);
       ctx.restore();
     }
   }
@@ -1025,7 +1033,8 @@
   function tickMonsters() {
     const out = mon.update(runningMs(), playerCell());
     if (out.arrived && statusEl) {
-      statusEl.textContent = out.arrived > 1 ? 'More monsters have wandered in…' : 'A monster has wandered in! It makes you forget walls.';
+      const WHAT = { cloud: 'A black cloud drifts in. It makes you forget walls.', chomper: 'A chomper has arrived. It eats your trail.', bat: 'A bat flaps in. It eats flags.', ghost: 'A ghost has appeared.' };
+      statusEl.textContent = out.arrived > 1 ? 'More monsters have wandered in…' : WHAT[out.kinds[0]];
       clearTimeout(monsterNote);
       monsterNote = setTimeout(() => { statusEl.textContent = ''; }, 4000);
     }
