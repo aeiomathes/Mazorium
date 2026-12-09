@@ -181,7 +181,7 @@ test('a ghost drifts through walls; the others keep to the passages', () => {
     return through;
   };
   assert.ok(crossings([0, 0, 0, 1]) > 0, 'the ghost went through a wall');
-  assert.ok(pauses([0, 0, 0, 1]) > 20, 'the ghost keeps stopping');
+  assert.ok(pauses([0, 0, 0, 1]) > 150, 'the ghost is still most of the time');
   assert.equal(pauses([1, 0, 0, 0]), 0, 'a cloud never stops');
   assert.equal(crossings([1, 0, 0, 0]), 0, 'a cloud never does');
 });

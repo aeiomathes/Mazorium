@@ -64,12 +64,12 @@
       if (!(m.run > 0)) {
         const dirs = Object.keys(VEC).filter((d) => inside(m.x + VEC[d][0], m.y + VEC[d][1]));
         m.gdir = dirs[Math.floor(hash(seed, m.id * 7919 + tick, 31) * dirs.length)];
-        m.run = 2 + Math.floor(hash(seed, m.id * 7919 + tick, 32) * 5); // 2-6 cells
+        m.run = 1 + Math.floor(hash(seed, m.id * 7919 + tick, 32) * 3); // 1-3 cells
       }
       const nx = m.x + VEC[m.gdir][0], ny = m.y + VEC[m.gdir][1];
       if (!inside(nx, ny)) m.run = 0;
       else { m.x = nx; m.y = ny; m.dir = m.gdir; m.run--; }
-      if (!(m.run > 0)) m.rest = 1 + Math.floor(hash(seed, m.id * 7919 + tick, 33) * 4); // pause 1-4 ticks
+      if (!(m.run > 0)) m.rest = 3 + Math.floor(hash(seed, m.id * 7919 + tick, 33) * 6); // pause 3-8 ticks, so it mostly hangs still
     }
 
     function move(m, tick) {
