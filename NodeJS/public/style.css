@@ -31,6 +31,7 @@ body[data-skin="neon"] { background: radial-gradient(ellipse at top, #1d1033 0%,
 body[data-skin="blueprint"] { background: radial-gradient(ellipse at top, #0e2f5c 0%, #071a38 70%); background-attachment: fixed; }
 body[data-skin="chalkboard"] { background: radial-gradient(ellipse at top, #5a4630 0%, #2f2418 70%); background-attachment: fixed; }
 body[data-skin="garden"] { background: radial-gradient(ellipse at top, #1f3a25 0%, #0a140c 70%); background-attachment: fixed; }
+body[data-skin^="c:"] { background: var(--ui-page); background-attachment: fixed; }
 body[data-skin="neon"] .sheet { box-shadow: 0 0 40px rgba(255,43,214,.35); }
 
 .hud { margin: .2rem 0 .7rem; font-size: 1.05rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; color: var(--ui-hud, #e8c98a); min-height: 1.4em; }
@@ -178,3 +179,27 @@ body.max .hud { margin-top: calc(1.4rem + env(safe-area-inset-top)); }
   .win-buttons { gap: .4rem; margin-top: .3rem; }
   .win-buttons button, .win-buttons .btn { padding: .4rem .7rem; font-size: .88rem; }
 }
+
+/* --- contributed looks --- */
+.looks-actions { display: flex; gap: 1rem; align-items: center; justify-content: center; flex-wrap: wrap; }
+.btn, .editor-buttons button, .look-card-buttons button { display: inline-block; padding: .45rem .9rem; font: inherit; font-size: .95rem; color: #efdfb5; background: #4a3522; border: 1px solid #8a6b3d; border-radius: 999px; cursor: pointer; text-decoration: none; }
+.btn:hover, .editor-buttons button:hover:not(:disabled), .look-card-buttons button:hover { background: #6a4d31; }
+.primary { background: #8b1e1e !important; border-color: #c0392b !important; color: #fff7e6 !important; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.looks-status { min-height: 1.4em; font-style: italic; opacity: .85; }
+.looks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; margin: 1rem 0 2rem; }
+.look-card { padding: .7rem; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; }
+.look-card canvas, .editor-preview canvas { width: 100%; height: auto; border-radius: 8px; display: block; }
+.look-card h2 { margin: .5rem 0; font-size: 1.15rem; font-family: var(--card-font, inherit); }
+.look-card-buttons { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; }
+.editor { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.4rem; text-align: left; align-items: start; }
+.editor-form { display: grid; gap: .7rem; }
+.editor-form label { display: flex; justify-content: space-between; align-items: center; gap: .8rem; }
+.editor-form select { font: inherit; padding: .3rem .5rem; color: #f1e5c8; background: #3a2a1b; border: 1px solid #8a6b3d; border-radius: 6px; }
+.editor-colors { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.color-field { justify-content: flex-start !important; }
+.color-field input { width: 2.6rem; height: 2.2rem; padding: 0; border: 1px solid #8a6b3d; border-radius: 6px; background: none; cursor: pointer; }
+.editor-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
+.look-name { margin: .5rem 0 0; font-size: 1.4rem; text-align: center; }
+.look-problems { margin: .3rem 0; padding-left: 1.2rem; color: #ffb3a0; min-height: 1.2em; }
+@media (max-width: 700px) { .editor { grid-template-columns: 1fr; } }

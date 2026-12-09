@@ -83,12 +83,26 @@
   try { glideOn = storage.getItem('mazorium.glide') !== '0'; } catch (e) { /* storage unavailable */ }
   const glideBox = document.getElementById('glide');
   syncToggle(glideBox, glideOn);
+  // Looks the visitor added from the shared list are skins too, with ids like "c:<id>".
+  const Looks = window.MazeLooks;
+  const mineLooks = new Map();
+  if (Looks && !DEMO) for (const m of Looks.mine.get()) mineLooks.set('c:' + m.id, Looks.buildSkin(m.recipe));
+  const getSkin = (id) => SKINS[id] || mineLooks.get(id);
   let skin = SKINS[DEFAULT_SKIN];
   let skinId = DEFAULT_SKIN;
-  try { const saved = storage.getItem('mazorium.skin'); if (SKINS[saved]) { skinId = saved; skin = SKINS[saved]; } } catch (e) { /* storage unavailable */ }
+  try { const saved = storage.getItem('mazorium.skin'); if (getSkin(saved)) { skinId = saved; skin = getSkin(saved); } } catch (e) { /* storage unavailable */ }
   const skinSelect = document.getElementById('skin');
-  if (skinSelect) for (const id of SKIN_ORDER) skinSelect.add(new Option(SKINS[id].label, id));
-  if (skinSelect) skinSelect.value = skinId;
+  if (skinSelect) {
+    for (const id of SKIN_ORDER) skinSelect.add(new Option(SKINS[id].label, id));
+    if (mineLooks.size) {
+      const grp = document.createElement('optgroup');
+      grp.label = 'My looks';
+      for (const [id, s] of mineLooks) grp.append(new Option(s.label, id));
+      skinSelect.append(grp);
+    }
+    if (!DEMO) skinSelect.add(new Option('Contributed looks…', '__looks'));
+    skinSelect.value = skinId;
+  }
   const droppingsBox = document.getElementById('droppings');
   try { leaveDroppings = storage.getItem('mazorium.droppings') === '1'; } catch (e) { /* storage unavailable */ }
   syncToggle(droppingsBox, leaveDroppings);
@@ -192,6 +206,25 @@
     vg.addColorStop(1, 'rgba(120,70,20,0.45)');
     g.fillStyle = vg;
     g.fillRect(0, 0, w, h);
+    },
+
+    // Plain-colour patterns for visitor-made looks: they work on any background colour.
+    plain() {},
+    grid(g, w, h) {
+      g.strokeStyle = skin.mark; g.globalAlpha = 0.08; g.lineWidth = 1; g.beginPath();
+      for (let x = 0; x < w; x += 28) { g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); }
+      for (let y = 0; y < h; y += 28) { g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); }
+      g.stroke(); g.globalAlpha = 1;
+    },
+    dots(g, w, h) {
+      g.fillStyle = skin.mark; g.globalAlpha = 0.07;
+      for (let i = 0, n = Math.round((w * h) / 160); i < n; i++) g.fillRect(hash(i, 1, 201) * w, hash(i, 2, 201) * h, 1.5, 1.5);
+      g.globalAlpha = 1;
+    },
+    glow(g, w, h) {
+      const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
+      gr.addColorStop(0, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0.35)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
     },
 
     neon(g, w, h) {
@@ -551,9 +584,9 @@
   }
 
   function setSkin(id) {
-    if (!SKINS[id]) return;
+    if (!getSkin(id)) return;
     skinId = id;
-    skin = SKINS[id];
+    skin = getSkin(id);
     if (skinSelect) skinSelect.value = id;
     document.body.dataset.skin = id;
     applyUi();
@@ -966,7 +999,10 @@
     fogBox.addEventListener('click', () => { setFog(!fogOn); fogBox.blur(); });
   }
   if (skinSelect) {
-    skinSelect.addEventListener('change', () => { setSkin(skinSelect.value); skinSelect.blur(); });
+    skinSelect.addEventListener('change', () => {
+      if (skinSelect.value === '__looks') { skinSelect.value = skinId; location.href = '/looks'; return; }
+      setSkin(skinSelect.value); skinSelect.blur();
+    });
   }
   if (glideBox) {
     glideBox.addEventListener('click', () => { setGlide(!glideOn); glideBox.blur(); });

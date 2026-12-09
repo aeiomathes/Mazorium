@@ -149,3 +149,25 @@ test('POST /api/scores turns away results that cannot be real', async () => {
   assert.equal((await post('{not json')).status, 400);
   assert.equal((await post('"just a string"')).status, 400);
 });
+
+test('looks: pages render, a good look is shared once, a bad one is refused', async () => {
+  for (const p of ['/looks', '/looks/new']) assert.equal((await fetch(base + p)).status, 200);
+  const look = { paper: '#16261a', wall: '#b4ff8a', trail: '#e6c35c', thread: '#ff5a3c', cursor: '#f4f1e8', accent: '#ffc86b', texture: 'grid', glow: 'neon', weight: 'bold', wobble: 'none', font: 'mono' };
+  const send = (b) => fetch(base + '/api/looks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  let res = await send(look);
+  assert.equal(res.status, 201);
+  const made = await res.json();
+  assert.equal((await send(look)).status, 200);
+  const list = await (await fetch(base + '/api/looks')).json();
+  assert.equal(list.looks.length, 1);
+  assert.equal(list.looks[0].id, made.look.id);
+  res = await send({ ...look, wall: look.paper });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /Walls/);
+  assert.equal((await send({ nope: 1 })).status, 400);
+});
+
+test('the look menu offers contributed looks', async () => {
+  const html = await (await fetch(base + '/maze?width=8&height=8&seed=3')).text();
+  assert.ok(html.includes('/looks-core.js'));
+});

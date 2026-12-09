@@ -1,0 +1,41 @@
+<%- include('partials/head', { title }) %>
+    <main class="wide doc">
+      <h1>Make a look</h1>
+      <p class="lead">Choose colours and a few settings, and watch the preview. When you are happy, <strong>Contribute</strong> shares it anonymously with everyone, or <strong>Just for me</strong> keeps it on this device.</p>
+      <div class="editor">
+        <div class="editor-preview">
+          <canvas id="preview" width="420" height="300" aria-label="Preview of the look"></canvas>
+          <p id="look-name" class="look-name"></p>
+          <ul id="look-problems" class="look-problems" aria-live="polite"></ul>
+        </div>
+        <form id="look-form" class="editor-form" onsubmit="return false">
+          <div class="editor-colors" id="colors"></div>
+          <label>Background pattern
+            <select name="texture"><option value="plain">Plain</option><option value="grid">Graph paper</option><option value="dots">Speckled</option><option value="glow">Glowing centre</option></select>
+          </label>
+          <label>Wall glow
+            <select name="glow"><option value="none">None</option><option value="soft">Soft</option><option value="neon">Neon</option></select>
+          </label>
+          <label>Wall thickness
+            <select name="weight"><option value="thin">Thin</option><option value="normal">Normal</option><option value="bold">Bold</option></select>
+          </label>
+          <label>Line wobble
+            <select name="wobble"><option value="none">Ruler straight</option><option value="light">A little</option><option value="hand">Hand drawn</option></select>
+          </label>
+          <label>Lettering
+            <select name="font"><option value="serif">Serif</option><option value="sans">Sans-serif</option><option value="mono">Typewriter</option><option value="hand">Handwriting</option></select>
+          </label>
+          <div class="editor-buttons">
+            <button type="button" id="surprise">Surprise me</button>
+            <button type="button" id="just-me">Just for me</button>
+            <button type="button" id="contribute" class="primary">Contribute</button>
+          </div>
+          <p id="editor-status" class="looks-status" aria-live="polite"></p>
+        </form>
+      </div>
+      <p><a href="/looks">&larr; Contributed looks</a></p>
+    </main>
+    <script src="/looks-core.js"></script>
+    <script src="/looks.js"></script>
+    <script src="/look-editor.js"></script>
+<%- include('partials/foot') %>
