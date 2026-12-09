@@ -1,8 +1,8 @@
 'use strict';
-// Wandering monsters. The longer a run takes, the more of them appear. They turn up on a
-// random cell of the trail the player has walked and roam only along that trail, and wherever
-// they pass they make the player forget every wall within a couple of cells (the trail and
-// droppings stay). The player has to remember where the openings were.
+// Wandering monsters. The longer a run takes, the more of them appear. Each turns up on a
+// random cell (from the maze seed and the moment it arrives) and wanders the passages, and
+// wherever it passes it makes the player forget every wall within a couple of cells (the trail
+// and droppings stay). The player has to remember where the openings were.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.MazeMonsters = factory();
@@ -30,17 +30,20 @@
     function reset() { monsters = []; hidden = new Set(); lastTick = 0; spawned = 0; }
     reset();
 
-    // A random cell of the walked trail, not too close to the player.
-    function spawnCell(k, visited, player) {
-      const cells = [...visited].map((s) => { const [x, y] = s.split(',').map(Number); return { x, y }; });
-      if (!cells.length) return { x: start.x, y: start.y };
-      const far = player ? cells.filter((c) => Math.abs(c.x - player.x) + Math.abs(c.y - player.y) >= MIN_SPAWN_DISTANCE) : cells;
-      const pool = far.length ? far : cells;
-      return pool[Math.floor(hash(seed, k, 11) * pool.length)];
+    // A random cell anywhere in the maze, from the seed and the moment of entry, and not too
+    // close to the player.
+    function spawnCell(k, now, player) {
+      let c = null;
+      for (let i = 0; i < 24; i++) {
+        const n = Math.floor(hash(seed + i * 31, k, now | 0) * width * height);
+        c = { x: (n % width) + 1, y: Math.floor(n / width) + 1 };
+        if (!player || Math.abs(c.x - player.x) + Math.abs(c.y - player.y) >= MIN_SPAWN_DISTANCE) break;
+      }
+      return c;
     }
 
-    function move(m, tick, visited) {
-      const options = Object.keys(VEC).filter((d) => canMove(m.x, m.y, d) && visited.has(key(m.x + VEC[d][0], m.y + VEC[d][1])));
+    function move(m, tick) {
+      const options = Object.keys(VEC).filter((d) => canMove(m.x, m.y, d));
       if (!options.length) return;
       const next = options.map((d) => ({ d, x: m.x + VEC[d][0], y: m.y + VEC[d][1] }));
       const forward = next.filter((n) => !(n.x === m.px && n.y === m.py)); // don't turn straight back
@@ -61,16 +64,16 @@
     }
 
     // Advance to `elapsedMs` of running time. Returns { arrived, changed }.
-    function update(elapsedMs, visited, player) {
+    function update(elapsedMs, player) {
       const tick = Math.floor(elapsedMs / MOVE_MS);
       const before = hidden.size;
       let changed = false;
       let arrived = 0;
       for (let t = lastTick + 1; t <= Math.min(tick, lastTick + 2000); t++) {
         const now = t * MOVE_MS;
-        for (const m of monsters) { move(m, t, visited); hideAround(m); }
+        for (const m of monsters) { move(m, t); hideAround(m); }
         while (spawned < MAX_MONSTERS && spawnAt(spawned) <= now) {
-          const c = spawnCell(spawned, visited, player);
+          const c = spawnCell(spawned, now, player);
           monsters.push({ id: spawned + 1, x: c.x, y: c.y, px: c.x, py: c.y, dir: 'right' });
           hideAround(monsters[monsters.length - 1]);
           spawned++; arrived++;
