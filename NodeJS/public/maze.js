@@ -112,7 +112,7 @@
     onVisit(kind, x, y) {
       if (kind === 'chomper') {
         for (let i = flags.length - 1; i >= 0; i--) if (flags[i].x === x && flags[i].y === y) flags.splice(i, 1);
-        droppings.delete(x + ',' + y);
+      } else if (kind === 'ghost') { // eats the faded trail, but leaves the droppings
         for (const [k, [a, b]] of [...walked]) if ((a.x === x && a.y === y) || (b.x === x && b.y === y)) walked.delete(k);
       }
     },
@@ -1064,7 +1064,7 @@
     const out = mon.update(runningMs(), playerCell());
     checkWizards();
     if (out.arrived && statusEl) {
-      const WHAT = { cloud: 'A black cloud drifts in. It makes you forget walls.', chomper: 'A chomper has arrived. It eats your trail and flags.', wizard: 'A wizard has appeared. If it touches you, you get teleported!', ghost: 'A ghost has appeared.' };
+      const WHAT = { cloud: 'A black cloud drifts in. It makes you forget walls.', chomper: 'A chomper has arrived. It eats your flags.', wizard: 'A wizard has appeared. If it touches you, you get teleported!', ghost: 'A ghost has appeared. It eats your trail, but not your droppings.' };
       statusEl.textContent = out.arrived > 1 ? 'More monsters have wandered in…' : WHAT[out.kinds[0]];
       clearTimeout(monsterNote);
       monsterNote = setTimeout(() => { statusEl.textContent = ''; }, 4000);
