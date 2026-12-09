@@ -103,6 +103,16 @@
     if (!DEMO) skinSelect.add(new Option('Contributed looks…', '__looks'));
     skinSelect.value = skinId;
   }
+  // Monsters: wander in over time and hide walls around cells you have visited.
+  const Monsters = window.MazeMonsters;
+  const monstersBox = document.getElementById('monsters');
+  let monstersOn = false;
+  try { monstersOn = !DEMO && storage.getItem('mazorium.monsters') === '1'; } catch (e) { /* storage unavailable */ }
+  const mon = Monsters.createMonsters({ width, height, seed, canMove: (x, y, d) => grid.canMove(x, y, d), start: data.start, optimal: game.optimal });
+  let monsterNote = 0;
+  const monstersRunning = () => monstersOn && !won && !G.isPaused(game) && game.startedAt !== null;
+  const playerCell = () => ({ x: Math.round(pos.x), y: Math.round(pos.y) });
+  const runningMs = () => G.elapsed(game, performance.now());
   const droppingsBox = document.getElementById('droppings');
   try { leaveDroppings = storage.getItem('mazorium.droppings') === '1'; } catch (e) { /* storage unavailable */ }
   syncToggle(droppingsBox, leaveDroppings);
@@ -322,6 +332,43 @@
     ctx.quadraticCurveTo(mx, my, b.x, b.y);
   }
 
+  // A monster has made you forget this wall (unless you are standing right next to it).
+  function forgotten(ax, ay, bx, by) {
+    if (!monstersOn) return false;
+    if (!mon.isHidden(ax, ay) && !mon.isHidden(bx, by)) return false;
+    const p = playerCell();
+    return !((p.x === ax && p.y === ay) || (p.x === bx && p.y === by));
+  }
+
+  function drawMonsters() {
+    if (!monstersOn) return;
+    const t = performance.now();
+    for (const m of mon.list(runningMs())) {
+      const c = center({ x: m.x, y: m.y });
+      const r = cs * 0.3;
+      const face = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[m.dir];
+      const mouth = 0.12 + 0.38 * (0.5 + 0.5 * Math.sin(t / 110 + m.id));
+      ctx.save();
+      ctx.shadowColor = skin.ui.accent;
+      ctx.shadowBlur = cs * 0.25;
+      ctx.fillStyle = skin.ui.accent;
+      ctx.strokeStyle = skin.mark;
+      ctx.lineWidth = Math.max(1, cs * 0.04);
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.arc(c.x, c.y, r, face + mouth, face - mouth + Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+      ctx.fillStyle = skin.paper;
+      ctx.beginPath();
+      ctx.arc(c.x + Math.cos(face - 1.1) * r * 0.45, c.y + Math.sin(face - 1.1) * r * 0.45, r * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function drawWalls() {
     ctx.save();
     ctx.lineCap = 'round';
@@ -347,8 +394,8 @@
     // Interior walls: wherever there is no passage between neighbours
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
-        if (x < width && !grid.canMove(x, y, 'right')) wall(x, y - 1, x, y);
-        if (y < height && !grid.canMove(x, y, 'down')) wall(x - 1, y, x, y);
+        if (x < width && !grid.canMove(x, y, 'right') && !forgotten(x, y, x + 1, y)) wall(x, y - 1, x, y);
+        if (y < height && !grid.canMove(x, y, 'down') && !forgotten(x, y, x, y + 1)) wall(x - 1, y, x, y);
       }
     }
     // The same path is stroked once per layer (e.g. a glow, then a bright core).
@@ -556,6 +603,7 @@
     drawDroppings();
     drawExplored();
     drawThread();
+    drawMonsters(); // under the fog, so you only see the ones in view
     drawFog();
     drawMarks();
     drawCursor();
@@ -597,6 +645,19 @@
     requestFrame();
   }
 
+  function setMonsters(on) {
+    if (on === monstersOn) return;
+    if (game.startedAt !== null && !won) { // changing it mid-run would let you peek at the walls
+      if (statusEl) { statusEl.textContent = 'Monsters can only be switched before your first move.'; clearTimeout(monsterNote); monsterNote = setTimeout(() => { statusEl.textContent = ''; }, 3000); }
+      return;
+    }
+    monstersOn = on;
+    syncToggle(monstersBox, on);
+    try { storage.setItem('mazorium.monsters', on ? '1' : '0'); } catch (e) { /* ignore */ }
+    renderHud();
+    requestFrame();
+  }
+
   function setGlide(on) {
     glideOn = on;
     syncToggle(glideBox, on);
@@ -615,6 +676,7 @@
     G.move(game, 1, performance.now());
     startHud();
     visited.add(cell.x + ',' + cell.y);
+    mon.unhide(cell.x, cell.y); // you are here, so you can see its walls again
     // Fast slides can skip rendered frames, so note what every cell passed through could see.
     for (const c of visible(grid, cell, VISION)) seenCells[(c.y - 1) * width + (c.x - 1)] = 1;
     visionKey = null;
@@ -637,7 +699,7 @@
   function renderHud() {
     if (!hudEl) return;
     const t = G.formatTime(G.elapsed(game, performance.now()));
-    hudEl.textContent = `Time ${t}  ·  Steps ${game.steps}  ·  Hints ${game.hints}`;
+    hudEl.textContent = `Time ${t}  ·  Steps ${game.steps}  ·  Hints ${game.hints}` + (monstersOn && mon.count() ? `  ·  👻 ${mon.count()}` : '');
   }
 
   function startHud() {
@@ -681,7 +743,7 @@
     fireworks.start(skin.firework, window.innerWidth, window.innerHeight);
     if (DEMO) { requestFrame(); return; } // the demo just enjoys the fireworks
     let rec = null;
-    try { rec = G.recordBest(storage, G.bestKey(data), game); } catch (e) { /* storage unavailable */ }
+    try { rec = G.recordBest(storage, G.bestKey(data) + (monstersOn ? '.monsters' : ''), game); } catch (e) { /* storage unavailable */ }
     showWin(rec);
     submitScore().then(renderComparison);
     requestFrame();
@@ -694,7 +756,7 @@
     return fetch('/api/scores', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ width, height, style: data.style, seed, timeMs: Math.round(G.elapsed(game, 0)), steps: game.steps, hints: game.hints }),
+      body: JSON.stringify({ width, height, style: data.style, seed, timeMs: Math.round(G.elapsed(game, 0)), steps: game.steps, hints: game.hints, monsters: monstersOn }),
     }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   }
 
@@ -702,6 +764,7 @@
     const box = winEl && winEl.querySelector('.win-compare');
     if (!box) return;
     const lines = G.describeComparison(cmp, G.efficiency(game));
+    if (monstersOn && lines.length) lines.unshift('Monsters were on, so this compares only with other runs with monsters.');
     box.replaceChildren(...lines.map((text) => Object.assign(document.createElement('p'), { textContent: text })));
   }
 
@@ -754,6 +817,7 @@
     visited.add(pos.x + ',' + pos.y);
     walked.clear();
     droppings.clear();
+    mon.reset();
     seenCells.fill(0);
     fogTarget.fill(1);
     fogNow.fill(1);
@@ -817,13 +881,23 @@
     raf = 0;
     const dt = Math.min(Math.max(now - lastT, 0), 50);
     if (anim) advanceAnim(now);
+    if (monstersRunning()) tickMonsters();
     updateVision(false);
     const settled = smooth(dt) & smoothFog(dt);
     if (fireworks.active()) fireworks.update(dt);
     draw();
     fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
     if (fireworks.active()) fireworks.draw(fxCtx, true);
-    if (anim || !settled || fireworks.active()) requestFrame();
+    if (anim || !settled || fireworks.active() || monstersRunning()) requestFrame();
+  }
+
+  function tickMonsters() {
+    const out = mon.update(runningMs(), visited);
+    if (out.arrived && statusEl) {
+      statusEl.textContent = out.arrived > 1 ? 'More monsters have wandered in…' : 'A monster has wandered in! It makes you forget walls.';
+      clearTimeout(monsterNote);
+      monsterNote = setTimeout(() => { statusEl.textContent = ''; }, 4000);
+    }
   }
 
   const ZOOM_STEP = 1.25;
@@ -851,6 +925,7 @@
     if (e.key === 'g' || e.key === 'G') return void (e.preventDefault(), setGlide(!glideOn));
     if (e.key === 'm' || e.key === 'M') return void (e.preventDefault(), setDroppings(!leaveDroppings));
     if (e.key === 'p' || e.key === 'P') return void (e.preventDefault(), setPaused(!G.isPaused(game) && !pauseQueued));
+    if (e.key === 'h' || e.key === 'H') return void (e.preventDefault(), setMonsters(!monstersOn));
     if (e.key === 'x' || e.key === 'X') return void (e.preventDefault(), setMax(!maxOn));
     if (e.key === '0') return void (e.preventDefault(), zoomFit());
     const dir = KEYS[e.key] || KEYS[e.key.toLowerCase()];
@@ -1004,6 +1079,7 @@
       setSkin(skinSelect.value); skinSelect.blur();
     });
   }
+  if (monstersBox) monstersBox.addEventListener('click', () => { setMonsters(!monstersOn); monstersBox.blur(); });
   if (glideBox) {
     glideBox.addEventListener('click', () => { setGlide(!glideOn); glideBox.blur(); });
   }
@@ -1042,6 +1118,7 @@
   }
   if (dpad) dpad.hidden = !padOn || DEMO;
   syncToggle(padBox, padOn);
+  syncToggle(monstersBox, monstersOn);
   tintFog();
   document.body.dataset.skin = skinId;
   applyUi();

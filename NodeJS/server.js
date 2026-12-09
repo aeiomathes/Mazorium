@@ -43,7 +43,7 @@ function parseResult(body) {
   if (!route) return null;
   const optimal = route.length - 1; // moves, not cells
   if (steps < optimal || timeMs < steps * 10) return null; // faster than the animation allows
-  return { key: mazeKey({ width, height, style: b.style, seed }), mine: { timeMs, steps, hints }, optimal };
+  return { key: mazeKey({ width, height, style: b.style, seed, monsters: b.monsters === true }), mine: { timeMs, steps, hints }, optimal };
 }
 
 // At most `limit` requests per address per minute. In memory only: addresses are never stored.
