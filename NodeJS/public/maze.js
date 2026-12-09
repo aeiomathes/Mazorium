@@ -340,31 +340,101 @@
     return !((p.x === ax && p.y === ay) || (p.x === bx && p.y === by));
   }
 
-  function drawMonsters() {
-    if (!monstersOn) return;
-    const t = performance.now();
-    for (const m of mon.list(runningMs())) {
-      const c = center({ x: m.x, y: m.y });
-      const r = cs * 0.3;
-      const face = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[m.dir];
-      const mouth = 0.12 + 0.38 * (0.5 + 0.5 * Math.sin(t / 110 + m.id));
-      ctx.save();
-      ctx.shadowColor = skin.ui.accent;
-      ctx.shadowBlur = cs * 0.25;
+  // Four kinds, one per monster: a ghost, a little black cloud, a chomper and a bat.
+  const MONSTER_KINDS = ['ghost', 'cloud', 'chomper', 'bat'];
+  const isDarkHex = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 110; };
+
+  const MONSTER_DRAW = {
+    ghost(c, r, face, t, k) {
+      const sway = Math.sin(t / 260 + k) * r * 0.06;
+      ctx.fillStyle = '#f2f2ff';
+      ctx.beginPath();
+      ctx.arc(c.x, c.y - r * 0.1, r, Math.PI, 0);
+      ctx.lineTo(c.x + r, c.y + r * 0.9);
+      const n = 4, w = (2 * r) / n;
+      for (let i = 0; i < n; i++) { // wavy hem, rippling
+        const x1 = c.x + r - i * w, bump = (i % 2 ? -1 : 1) * r * 0.22 + sway * 3;
+        ctx.quadraticCurveTo(x1 - w / 2, c.y + r * 0.9 + bump, x1 - w, c.y + r * 0.9);
+      }
+      ctx.closePath();
+      ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+      ctx.fillStyle = '#1b2233';
+      const ex = Math.cos(face) * r * 0.12, ey = Math.sin(face) * r * 0.1;
+      for (const dx of [-0.36, 0.36]) {
+        ctx.beginPath(); ctx.ellipse(c.x + dx * r + ex, c.y - r * 0.2 + ey, r * 0.15, r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.beginPath(); ctx.ellipse(c.x + ex, c.y + r * 0.3, r * 0.12, r * 0.16, 0, 0, Math.PI * 2); ctx.fill(); // wide-open mouth
+    },
+    cloud(c, r, face, t, k) {
+      const bob = Math.sin(t / 300 + k) * r * 0.08;
+      const y = c.y + bob;
+      ctx.fillStyle = '#23232e';
+      ctx.beginPath();
+      for (const [dx, dy, rr] of [[-0.55, 0.15, 0.5], [-0.15, -0.3, 0.6], [0.35, -0.12, 0.55], [0.6, 0.2, 0.42], [0, 0.25, 0.55]]) {
+        ctx.moveTo(c.x + dx * r + rr * r, y + dy * r);
+        ctx.arc(c.x + dx * r, y + dy * r, rr * r, 0, Math.PI * 2);
+      }
+      ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+      ctx.fillStyle = '#fff';
+      for (const dx of [-0.28, 0.28]) { ctx.beginPath(); ctx.arc(c.x + dx * r, y, r * 0.13, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, r * 0.1); ctx.lineCap = 'round'; // angry brows
+      ctx.beginPath();
+      ctx.moveTo(c.x - 0.45 * r, y - 0.28 * r); ctx.lineTo(c.x - 0.12 * r, y - 0.12 * r);
+      ctx.moveTo(c.x + 0.45 * r, y - 0.28 * r); ctx.lineTo(c.x + 0.12 * r, y - 0.12 * r);
+      ctx.stroke();
+    },
+    chomper(c, r, face, t, k) {
+      const mouth = 0.12 + 0.38 * (0.5 + 0.5 * Math.sin(t / 110 + k));
       ctx.fillStyle = skin.ui.accent;
-      ctx.strokeStyle = skin.mark;
-      ctx.lineWidth = Math.max(1, cs * 0.04);
       ctx.beginPath();
       ctx.moveTo(c.x, c.y);
       ctx.arc(c.x, c.y, r, face + mouth, face - mouth + Math.PI * 2);
       ctx.closePath();
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.stroke();
+      ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
       ctx.fillStyle = skin.paper;
       ctx.beginPath();
       ctx.arc(c.x + Math.cos(face - 1.1) * r * 0.45, c.y + Math.sin(face - 1.1) * r * 0.45, r * 0.15, 0, Math.PI * 2);
       ctx.fill();
+    },
+    bat(c, r, face, t, k) {
+      const flap = Math.sin(t / 70 + k);
+      const wing = (sgn) => {
+        ctx.beginPath();
+        ctx.moveTo(c.x + sgn * r * 0.2, c.y);
+        ctx.quadraticCurveTo(c.x + sgn * r * 0.9, c.y - r * (0.9 + 0.5 * flap), c.x + sgn * r * 1.25, c.y - r * 0.2 * flap);
+        ctx.quadraticCurveTo(c.x + sgn * r * 0.95, c.y + r * 0.1, c.x + sgn * r * 0.75, c.y + r * 0.35);
+        ctx.quadraticCurveTo(c.x + sgn * r * 0.55, c.y + r * 0.1, c.x + sgn * r * 0.4, c.y + r * 0.4);
+        ctx.quadraticCurveTo(c.x + sgn * r * 0.3, c.y + r * 0.2, c.x + sgn * r * 0.2, c.y + r * 0.45);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      };
+      ctx.fillStyle = '#5b2d86';
+      wing(-1); wing(1);
+      ctx.beginPath(); ctx.ellipse(c.x, c.y + r * 0.1, r * 0.3, r * 0.45, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); // ears
+      ctx.moveTo(c.x - r * 0.25, c.y - r * 0.25); ctx.lineTo(c.x - r * 0.2, c.y - r * 0.6); ctx.lineTo(c.x - r * 0.02, c.y - r * 0.38);
+      ctx.moveTo(c.x + r * 0.25, c.y - r * 0.25); ctx.lineTo(c.x + r * 0.2, c.y - r * 0.6); ctx.lineTo(c.x + r * 0.02, c.y - r * 0.38);
+      ctx.fill();
+      ctx.fillStyle = '#ffe14d';
+      for (const dx of [-0.12, 0.12]) { ctx.beginPath(); ctx.arc(c.x + dx * r, c.y - r * 0.05, r * 0.07, 0, Math.PI * 2); ctx.fill(); }
+    },
+  };
+
+  function drawMonsters() {
+    if (!monstersOn) return;
+    const t = performance.now();
+    const outline = isDarkHex(skin.paper) ? 'rgba(235,235,245,0.9)' : 'rgba(20,20,30,0.9)';
+    for (const m of mon.list(runningMs())) {
+      const c = center({ x: m.x, y: m.y });
+      const r = cs * 0.32;
+      const face = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[m.dir];
+      ctx.save();
+      ctx.shadowColor = skin.ui.accent;
+      ctx.shadowBlur = cs * 0.25;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = Math.max(1, cs * 0.04);
+      ctx.lineJoin = 'round';
+      MONSTER_DRAW[MONSTER_KINDS[(m.id - 1) % MONSTER_KINDS.length]](c, r, face, t, m.id);
       ctx.restore();
     }
   }
@@ -908,7 +978,7 @@
   }
 
   function tickMonsters() {
-    const out = mon.update(runningMs(), visited);
+    const out = mon.update(runningMs(), visited, playerCell());
     if (out.arrived && statusEl) {
       statusEl.textContent = out.arrived > 1 ? 'More monsters have wandered in…' : 'A monster has wandered in! It makes you forget walls.';
       clearTimeout(monsterNote);
