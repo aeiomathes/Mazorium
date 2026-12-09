@@ -107,8 +107,17 @@
   const Monsters = window.MazeMonsters;
   const monstersBox = document.getElementById('monsters');
   let monstersOn = false;
+  let lineup = loadLineup();
   try { monstersOn = !DEMO && storage.getItem('mazorium.monsters') === '1'; } catch (e) { /* storage unavailable */ }
-  const mon = Monsters.createMonsters({ width, height, seed, canMove: (x, y, d) => grid.canMove(x, y, d), start: data.start, optimal: game.optimal,
+  // Which monsters, and how many of each, you play with (before your first move).
+  function loadLineup() {
+    try {
+      const s = storage.getItem('mazorium.lineup');
+      if (s && /^[0-5](-[0-5]){3}$/.test(s)) return s.split('-').map(Number);
+    } catch (e) { /* storage unavailable */ }
+    return Monsters.DEFAULT_LINEUP.slice();
+  }
+  const mon = Monsters.createMonsters({ width, height, seed, canMove: (x, y, d) => grid.canMove(x, y, d), start: data.start, optimal: game.optimal, lineup: loadLineup(),
     onVisit(kind, x, y) {
       if (kind === 'chomper') {
         for (let i = flags.length - 1; i >= 0; i--) if (flags[i].x === x && flags[i].y === y) flags.splice(i, 1);
@@ -119,6 +128,8 @@
     },
   });
   let monsterNote = 0;
+  const lineupStr = () => lineup.join('-');
+  const monstersValue = () => (monstersOn ? lineupStr() : false);
   const monstersRunning = () => monstersOn && !won && !G.isPaused(game) && game.startedAt !== null;
   const playerCell = () => ({ x: Math.round(pos.x), y: Math.round(pos.y) });
   // Flags: the player has FLAG_LIMIT of them to drop on the cell they stand in. Dropping a sixth
@@ -776,11 +787,47 @@
       if (statusEl) { statusEl.textContent = 'Monsters can only be switched before your first move.'; clearTimeout(monsterNote); monsterNote = setTimeout(() => { statusEl.textContent = ''; }, 3000); }
       return;
     }
+    if (on && !lineup.some((n) => n > 0)) setLineup(Monsters.DEFAULT_LINEUP.slice());
     monstersOn = on;
     syncToggle(monstersBox, on);
     try { storage.setItem('mazorium.monsters', on ? '1' : '0'); } catch (e) { /* ignore */ }
     renderHud();
     requestFrame();
+  }
+
+  // The lineup menu: a stepper per kind. Locked, like the on/off switch, once you have moved.
+  const lineupMenu = document.getElementById('lineup-menu');
+  function renderLineup() {
+    if (!lineupMenu) return;
+    const locked = game.startedAt !== null && !won;
+    lineupMenu.querySelectorAll('.lineup-row').forEach((row) => {
+      const i = Monsters.KINDS.indexOf(row.dataset.kind);
+      row.querySelector('output').textContent = lineup[i];
+      row.querySelector('[data-step="-1"]').disabled = locked || lineup[i] <= 0;
+      row.querySelector('[data-step="1"]').disabled = locked || lineup[i] >= Monsters.MAX_PER_KIND;
+    });
+    const total = lineup.reduce((a, b) => a + b, 0);
+    const note = lineupMenu.querySelector('.lineup-total');
+    if (note) note.textContent = locked ? 'Locked once you have moved.' : `${total} monster${total === 1 ? '' : 's'} in all.`;
+  }
+  function setLineup(l) {
+    lineup = l;
+    mon.setLineup(l);
+    try { storage.setItem('mazorium.lineup', l.join('-')); } catch (e) { /* ignore */ }
+    renderLineup();
+    renderHud();
+    requestFrame();
+  }
+  if (lineupMenu) {
+    lineupMenu.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-step]');
+      if (!b || b.disabled) return;
+      const i = Monsters.KINDS.indexOf(b.closest('.lineup-row').dataset.kind);
+      const next = lineup.slice();
+      next[i] = Math.max(0, Math.min(Monsters.MAX_PER_KIND, next[i] + Number(b.dataset.step)));
+      setLineup(next);
+      if (next.some((n) => n > 0)) { if (!monstersOn) setMonsters(true); } else if (monstersOn) setMonsters(false);
+    });
   }
 
   function setGlide(on) {
@@ -843,6 +890,7 @@
   function startHud() {
     if (hudTimer || won) return;
     hudTimer = setInterval(renderHud, 100);
+    renderLineup();
     renderHud();
   }
 
@@ -881,11 +929,11 @@
     fireworks.start(skin.firework, window.innerWidth, window.innerHeight);
     if (DEMO) { requestFrame(); return; } // the demo just enjoys the fireworks
     let rec = null;
-    try { rec = G.recordBest(storage, G.bestKey(data) + (monstersOn ? '.monsters' : ''), game); } catch (e) { /* storage unavailable */ }
+    try { rec = G.recordBest(storage, G.bestKey(data) + (monstersOn ? '.monsters' + (lineupStr() === '1-1-1-1' ? '' : '.' + lineupStr()) : ''), game); } catch (e) { /* storage unavailable */ }
     showWin(rec);
     submitScore().then((cmp) => {
       renderComparison(cmp);
-      window.dispatchEvent(new CustomEvent('mazorium:finished', { detail: { timeMs: Math.round(G.elapsed(game, 0)), steps: game.steps, hints: game.hints, monsters: monstersOn } }));
+      window.dispatchEvent(new CustomEvent('mazorium:finished', { detail: { timeMs: Math.round(G.elapsed(game, 0)), steps: game.steps, hints: game.hints, monsters: monstersValue() } }));
     });
     requestFrame();
   }
@@ -897,7 +945,7 @@
     return fetch('/api/scores', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ width, height, style: data.style, seed, timeMs: Math.round(G.elapsed(game, 0)), steps: game.steps, hints: game.hints, monsters: monstersOn }),
+      body: JSON.stringify({ width, height, style: data.style, seed, timeMs: Math.round(G.elapsed(game, 0)), steps: game.steps, hints: game.hints, monsters: monstersValue() }),
     }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   }
 
@@ -905,7 +953,7 @@
     const box = winEl && winEl.querySelector('.win-compare');
     if (!box) return;
     const lines = G.describeComparison(cmp, G.efficiency(game));
-    if (monstersOn && lines.length) lines.unshift('Monsters were on, so this compares only with other runs with monsters.');
+    if (monstersOn && lines.length) lines.unshift('Monsters were on, so this compares only with runs with the same monsters.');
     box.replaceChildren(...lines.map((text) => Object.assign(document.createElement('p'), { textContent: text })));
   }
 
@@ -970,6 +1018,7 @@
     if (fogOn) snapFog();
     if (leaveDroppings) drop(pos);
     stopHud();
+    renderLineup();
     requestFrame();
   }
 
@@ -1304,6 +1353,7 @@
   if (dpad) dpad.hidden = !padOn || DEMO;
   syncToggle(padBox, padOn);
   syncToggle(monstersBox, monstersOn);
+  renderLineup();
   tintFog();
   document.body.dataset.skin = skinId;
   applyUi();

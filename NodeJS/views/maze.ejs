@@ -32,6 +32,17 @@
         <button type="button" class="chip" id="droppings" aria-pressed="false" title="Leave a trail of mouse droppings (M)"><span class="ico" aria-hidden="true">🐭</span> <span class="lbl">Droppings</span> <kbd>M</kbd></button>
 
         <button type="button" class="chip" id="monsters" aria-pressed="false" title="Monsters wander in the longer you take and make you forget walls (H)"><span class="ico" aria-hidden="true">👻</span> <span class="lbl">Monsters</span> <kbd>H</kbd></button>
+        <div class="menu-host">
+          <button type="button" class="chip" id="lineup-btn" aria-haspopup="true" aria-expanded="false" aria-controls="lineup-menu" title="Choose which monsters, and how many of each"><span class="ico" aria-hidden="true">▾</span><span class="sr-only">Choose monsters</span></button>
+          <div class="menu lineup-menu" id="lineup-menu" hidden>
+            <p class="menu-note">Which monsters, and how many of each (up to 5). Runs are compared only with the same lineup.</p>
+            <div class="lineup-row" data-kind="cloud"><span class="lineup-ico" aria-hidden="true">☁️</span><span class="lineup-name">Black cloud<small>hides walls</small></span><button type="button" data-step="-1" aria-label="Fewer black clouds">&minus;</button><output>1</output><button type="button" data-step="1" aria-label="More black clouds">+</button></div>
+            <div class="lineup-row" data-kind="chomper"><span class="lineup-ico" aria-hidden="true">🟡</span><span class="lineup-name">Chomper<small>eats flags and droppings</small></span><button type="button" data-step="-1" aria-label="Fewer chompers">&minus;</button><output>1</output><button type="button" data-step="1" aria-label="More chompers">+</button></div>
+            <div class="lineup-row" data-kind="wizard"><span class="lineup-ico" aria-hidden="true">🧙</span><span class="lineup-name">Wizard<small>teleports you</small></span><button type="button" data-step="-1" aria-label="Fewer wizards">&minus;</button><output>1</output><button type="button" data-step="1" aria-label="More wizards">+</button></div>
+            <div class="lineup-row" data-kind="ghost"><span class="lineup-ico" aria-hidden="true">👻</span><span class="lineup-name">Ghost<small>eats your trail</small></span><button type="button" data-step="-1" aria-label="Fewer ghosts">&minus;</button><output>1</output><button type="button" data-step="1" aria-label="More ghosts">+</button></div>
+            <p class="menu-note lineup-total"></p>
+          </div>
+        </div>
         <button type="button" class="chip" id="pad" aria-pressed="false" title="Show on-screen direction buttons"><span class="ico" aria-hidden="true">🎮</span> <span class="lbl">Buttons</span></button>
 
         <span class="spacer"></span>

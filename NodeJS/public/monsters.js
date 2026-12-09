@@ -11,12 +11,21 @@
   const GRACE_MS = 20000; // before the first one, plus a quarter second per move of the shortest route
   const PER_OPTIMAL_MS = 250;
   const INTERVAL_MS = 25000; // between arrivals
-  const MAX_MONSTERS = 4;
+  const MAX_PER_KIND = 5;
+  const DEFAULT_LINEUP = [1, 1, 1, 1]; // how many of each kind, in KINDS order
   const ERASE_RADIUS = 2; // cells, in every direction, around a monster
   const MIN_SPAWN_DISTANCE = 4; // don't appear right on top of the player
   // Each arrival is the next kind. The cloud makes you forget walls, the chomper eats your flags and droppings,
-  // the wizard teleports you if it touches you, the ghost eats your trail (not the droppings).
+  // the wizard teleports you if it touches you, the ghost eats your trail (not the droppings)
+  // and drifts through walls.
   const KINDS = ['cloud', 'chomper', 'wizard', 'ghost'];
+  // The order monsters arrive in: one of each kind still to come, round and round.
+  function arrivalOrder(lineup) {
+    const left = lineup.map((n) => Math.max(0, Math.min(MAX_PER_KIND, n | 0)));
+    const out = [];
+    while (left.some((n) => n > 0)) left.forEach((n, i) => { if (n > 0) { out.push(KINDS[i]); left[i]--; } });
+    return out;
+  }
   const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
   function hash(a, b, c) {
@@ -25,10 +34,11 @@
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
-  function createMonsters({ width, height, seed, canMove, start, optimal, onVisit }) {
+  function createMonsters({ width, height, seed, canMove, start, optimal, onVisit, lineup }) {
     const key = (x, y) => x + ',' + y;
     const spawnAt = (k) => GRACE_MS + optimal * PER_OPTIMAL_MS + k * INTERVAL_MS;
     let monsters, hidden, lastTick, spawned;
+    let order = arrivalOrder(lineup || DEFAULT_LINEUP);
 
     function reset() { monsters = []; hidden = new Set(); lastTick = 0; spawned = 0; }
     reset();
@@ -45,7 +55,25 @@
       return c;
     }
 
+    // The ghost drifts through walls, but in spurts: it picks a direction, floats that way for a few
+    // cells, then hangs motionless for a few ticks before choosing again.
+    function ghostMove(m, tick) {
+      m.px = m.x; m.py = m.y;
+      if (m.rest > 0) { m.rest--; return; }
+      const inside = (x, y) => x >= 1 && x <= width && y >= 1 && y <= height;
+      if (!(m.run > 0)) {
+        const dirs = Object.keys(VEC).filter((d) => inside(m.x + VEC[d][0], m.y + VEC[d][1]));
+        m.gdir = dirs[Math.floor(hash(seed, m.id * 7919 + tick, 31) * dirs.length)];
+        m.run = 1 + Math.floor(hash(seed, m.id * 7919 + tick, 32) * 3); // 1-3 cells
+      }
+      const nx = m.x + VEC[m.gdir][0], ny = m.y + VEC[m.gdir][1];
+      if (!inside(nx, ny)) m.run = 0;
+      else { m.x = nx; m.y = ny; m.dir = m.gdir; m.run--; }
+      if (!(m.run > 0)) m.rest = 3 + Math.floor(hash(seed, m.id * 7919 + tick, 33) * 6); // pause 3-8 ticks, so it mostly hangs still
+    }
+
     function move(m, tick) {
+      if (m.kind === 'ghost') return ghostMove(m, tick);
       const options = Object.keys(VEC).filter((d) => canMove(m.x, m.y, d));
       if (!options.length) return;
       const next = options.map((d) => ({ d, x: m.x + VEC[d][0], y: m.y + VEC[d][1] }));
@@ -77,12 +105,12 @@
       for (let t = lastTick + 1; t <= Math.min(tick, lastTick + 2000); t++) {
         const now = t * MOVE_MS;
         for (const m of monsters) { move(m, t); hideAround(m); if (onVisit) onVisit(m.kind, m.x, m.y); }
-        while (spawned < MAX_MONSTERS && spawnAt(spawned) <= now) {
+        while (spawned < order.length && spawnAt(spawned) <= now) {
           const c = spawnCell(spawned, now, player);
-          monsters.push({ id: spawned + 1, kind: KINDS[spawned % KINDS.length], x: c.x, y: c.y, px: c.x, py: c.y, dir: 'right' });
+          monsters.push({ id: spawned + 1, kind: order[spawned], x: c.x, y: c.y, px: c.x, py: c.y, dir: 'right' });
           hideAround(monsters[monsters.length - 1]);
           if (onVisit) onVisit(monsters[monsters.length - 1].kind, c.x, c.y);
-          kinds.push(KINDS[spawned % KINDS.length]);
+          kinds.push(order[spawned]);
           spawned++; arrived++;
         }
         lastTick = t;
@@ -104,9 +132,11 @@
       isHidden: (x, y) => hidden.has(key(x, y)),
       hiddenCount: () => hidden.size,
       unhide: (x, y) => hidden.delete(key(x, y)),
-      nextArrivalMs: () => (spawned < MAX_MONSTERS ? spawnAt(spawned) : null),
+      nextArrivalMs: () => (spawned < order.length ? spawnAt(spawned) : null),
+      setLineup: (l) => { order = arrivalOrder(l); reset(); },
+      total: () => order.length,
     };
   }
 
-  return { createMonsters, KINDS, MOVE_MS, GRACE_MS, PER_OPTIMAL_MS, INTERVAL_MS, MAX_MONSTERS };
+  return { createMonsters, arrivalOrder, KINDS, DEFAULT_LINEUP, MAX_PER_KIND, MOVE_MS, GRACE_MS, PER_OPTIMAL_MS, INTERVAL_MS, MAX_MONSTERS: 4 };
 });

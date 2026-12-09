@@ -9,7 +9,16 @@ const MAX_MAZES = 20000; // distinct mazes remembered (stops a flood of made-up 
 const MAX_PER_MAZE = 1000; // results remembered per maze
 
 // Runs with monsters are a different game, so they are compared only with each other.
-const mazeKey = ({ width, height, style, seed, monsters }) => `${width}x${height}:${style}:${seed}${monsters ? ':m' : ''}`;
+// `monsters` is false, true (one of each kind) or a lineup string like "2-0-1-3" (how many of each
+// kind, 0-5, at least one in all). Different lineups are different games, so each is its own group;
+// the one-of-each lineup keeps the plain ':m' so earlier results still count.
+function lineupKey(monsters) {
+  if (monsters === true || monsters === '1' || monsters === '1-1-1-1') return ':m';
+  if (typeof monsters === 'string' && /^[0-5]-[0-5]-[0-5]-[0-5]$/.test(monsters) && monsters !== '0-0-0-0') return ':m' + monsters;
+  return '';
+}
+const validMonsters = (m) => m === undefined || m === false || m === true || lineupKey(m) !== '';
+const mazeKey = ({ width, height, style, seed, monsters }) => `${width}x${height}:${style}:${seed}${lineupKey(monsters)}`;
 
 const share = (count, n) => Math.round((count / n) * 100);
 
@@ -93,4 +102,4 @@ function createScoreStore({ dir } = {}) {
   };
 }
 
-module.exports = { createScoreStore, compare, mazeKey, MAX_MAZES, MAX_PER_MAZE };
+module.exports = { createScoreStore, compare, mazeKey, validMonsters, MAX_MAZES, MAX_PER_MAZE };

@@ -4,7 +4,7 @@ const path = require('path');
 const { Maze } = require('./src/maze');
 const { renderAscii } = require('./src/render');
 const { STYLES, isStyle } = require('./src/generators');
-const { createScoreStore, mazeKey } = require('./src/scores');
+const { createScoreStore, mazeKey, validMonsters } = require('./src/scores');
 const { createLookStore } = require('./src/looks');
 const { dailyFor, utcDate } = require('./src/daily');
 
@@ -37,6 +37,7 @@ function parseResult(body) {
   const timeMs = Number.isFinite(b.timeMs) ? Math.round(b.timeMs) : null;
   if ([width, height, seed, steps, hints].includes(null) || timeMs === null) return null;
   if (typeof b.style !== 'string' || !isStyle(b.style)) return null;
+  if (!validMonsters(b.monsters)) return null;
   if (hints > steps || timeMs < 100 || timeMs > 24 * 3600 * 1000) return null;
   const maze = new Maze(width, height, seed, b.style);
   maze.generate();
@@ -44,7 +45,7 @@ function parseResult(body) {
   if (!route) return null;
   const optimal = route.length - 1; // moves, not cells
   if (steps < optimal || timeMs < steps * 10) return null; // faster than the animation allows
-  return { key: mazeKey({ width, height, style: b.style, seed, monsters: b.monsters === true }), mine: { timeMs, steps, hints }, optimal };
+  return { key: mazeKey({ width, height, style: b.style, seed, monsters: b.monsters }), mine: { timeMs, steps, hints }, optimal };
 }
 
 // At most `limit` requests per address per minute. In memory only: addresses are never stored.
@@ -93,7 +94,8 @@ function createApp({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'dat
   app.get('/api/daily/best', (req, res) => {
     res.set('Cache-Control', 'no-store');
     const d = dailyFor(utcDate());
-    const monsters = req.query.monsters === '1';
+    const q = req.query.monsters;
+    const monsters = validMonsters(q) && q !== '0' && q !== undefined && q !== '' ? (q === '1' ? true : q) : false;
     const mine = Number.isFinite(Number(req.query.mine)) && req.query.mine !== undefined ? Math.round(Number(req.query.mine)) : null;
     res.json({ date: d.date, monsters, ...scores.top(mazeKey({ ...d, monsters }), 10, mine) });
   });
