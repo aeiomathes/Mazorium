@@ -124,6 +124,7 @@
   // Flags: the player has FLAG_LIMIT of them to drop on the cell they stand in. Dropping a sixth
   // moves the oldest one. Dropping on a flagged cell picks that flag up.
   const FLAG_LIMIT = 5;
+  const FLAG_COLORS = ['#e8222b', '#1f5fe0', '#ffd21a', '#16a34a', '#ff7a00']; // red, blue, yellow, green, orange
   const flags = [];
   const runningMs = () => G.elapsed(game, performance.now());
   const droppingsBox = document.getElementById('droppings');
@@ -432,21 +433,22 @@
 
   function drawFlags() {
     if (!flags.length) return;
+    const line = isDarkHex(skin.paper) ? 'rgba(240,240,250,0.95)' : 'rgba(20,20,30,0.92)';
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.lineWidth = Math.max(1, cs * 0.05);
+    ctx.lineWidth = Math.max(1.2, cs * 0.06);
+    ctx.strokeStyle = line;
     for (const f of flags) {
       const c = center(f);
-      const h = cs * 0.62;
-      const px = c.x - cs * 0.12, base = c.y + h * 0.5, top = c.y - h * 0.5;
-      ctx.strokeStyle = skin.mark;
+      const h = cs * 0.9;
+      const px = c.x - cs * 0.18, base = c.y + h * 0.5, top = c.y - h * 0.5;
       ctx.beginPath(); ctx.moveTo(px, base); ctx.lineTo(px, top); ctx.stroke();
-      ctx.fillStyle = skin.ui.accent;
+      ctx.fillStyle = f.color;
       ctx.beginPath();
       ctx.moveTo(px, top);
-      ctx.lineTo(px + cs * 0.38, top + h * 0.22);
-      ctx.lineTo(px, top + h * 0.46);
+      ctx.lineTo(px + cs * 0.55, top + h * 0.26);
+      ctx.lineTo(px, top + h * 0.52);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -459,7 +461,11 @@
     const c = playerCell();
     const at = flags.findIndex((f) => f.x === c.x && f.y === c.y);
     if (at >= 0) flags.splice(at, 1);
-    else { flags.push(c); if (flags.length > FLAG_LIMIT) flags.shift(); }
+    else {
+      if (flags.length >= FLAG_LIMIT) flags.shift();
+      const color = FLAG_COLORS.find((k) => !flags.some((f) => f.color === k)) || FLAG_COLORS[0];
+      flags.push({ ...c, color });
+    }
     if (statusEl) {
       statusEl.textContent = at >= 0 ? 'Flag picked up.' : `Flag placed (${flags.length} of ${FLAG_LIMIT} out).`;
       clearTimeout(monsterNote);
