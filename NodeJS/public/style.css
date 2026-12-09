@@ -143,6 +143,7 @@ body.demo .hud { margin-bottom: .5rem; }
 .dpad [data-dir="left"] { grid-column: 1; grid-row: 2; }
 .dpad [data-dir="down"] { grid-column: 2; grid-row: 2; }
 .dpad [data-dir="right"] { grid-column: 3; grid-row: 2; }
+.dpad [data-flag] { grid-column: 3; grid-row: 1; }
 
 body.max { overflow-x: hidden; }
 body.max main.wide { margin: 0 auto; padding: calc(.3rem + env(safe-area-inset-top)) .3rem calc(.3rem + env(safe-area-inset-bottom)); }

@@ -112,6 +112,10 @@
   let monsterNote = 0;
   const monstersRunning = () => monstersOn && !won && !G.isPaused(game) && game.startedAt !== null;
   const playerCell = () => ({ x: Math.round(pos.x), y: Math.round(pos.y) });
+  // Flags: the player has FLAG_LIMIT of them to drop on the cell they stand in. Dropping a sixth
+  // moves the oldest one. Dropping on a flagged cell picks that flag up.
+  const FLAG_LIMIT = 5;
+  const flags = [];
   const runningMs = () => G.elapsed(game, performance.now());
   const droppingsBox = document.getElementById('droppings');
   try { leaveDroppings = storage.getItem('mazorium.droppings') === '1'; } catch (e) { /* storage unavailable */ }
@@ -421,6 +425,44 @@
     },
   };
 
+  function drawFlags() {
+    if (!flags.length) return;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1, cs * 0.05);
+    for (const f of flags) {
+      const c = center(f);
+      const h = cs * 0.62;
+      const px = c.x - cs * 0.12, base = c.y + h * 0.5, top = c.y - h * 0.5;
+      ctx.strokeStyle = skin.mark;
+      ctx.beginPath(); ctx.moveTo(px, base); ctx.lineTo(px, top); ctx.stroke();
+      ctx.fillStyle = skin.ui.accent;
+      ctx.beginPath();
+      ctx.moveTo(px, top);
+      ctx.lineTo(px + cs * 0.38, top + h * 0.22);
+      ctx.lineTo(px, top + h * 0.46);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function dropFlag() {
+    if (DEMO || won || G.isPaused(game)) return;
+    const c = playerCell();
+    const at = flags.findIndex((f) => f.x === c.x && f.y === c.y);
+    if (at >= 0) flags.splice(at, 1);
+    else { flags.push(c); if (flags.length > FLAG_LIMIT) flags.shift(); }
+    if (statusEl) {
+      statusEl.textContent = at >= 0 ? 'Flag picked up.' : `Flag placed (${flags.length} of ${FLAG_LIMIT} out).`;
+      clearTimeout(monsterNote);
+      monsterNote = setTimeout(() => { statusEl.textContent = ''; }, 2000);
+    }
+    requestFrame();
+  }
+
   function drawMonsters() {
     if (!monstersOn) return;
     const t = performance.now();
@@ -674,8 +716,9 @@
     drawDroppings();
     drawExplored();
     drawThread();
-    drawMonsters(); // under the fog, so you only see the ones in view
     drawFog();
+    drawFlags();
+    drawMonsters(); // over the fog: you can always see what is coming
     drawMarks();
     drawCursor();
     ctx.restore();
@@ -905,6 +948,7 @@
     walked.clear();
     droppings.clear();
     mon.reset();
+    flags.length = 0;
     seenCells.fill(0);
     fogTarget.fill(1);
     fogNow.fill(1);
@@ -979,7 +1023,7 @@
   }
 
   function tickMonsters() {
-    const out = mon.update(runningMs(), visited, playerCell());
+    const out = mon.update(runningMs(), playerCell());
     if (out.arrived && statusEl) {
       statusEl.textContent = out.arrived > 1 ? 'More monsters have wandered in…' : 'A monster has wandered in! It makes you forget walls.';
       clearTimeout(monsterNote);
@@ -1014,6 +1058,11 @@
     if (e.key === 'p' || e.key === 'P') return void (e.preventDefault(), setPaused(!G.isPaused(game) && !pauseQueued));
     if (e.key === 'h' || e.key === 'H') return void (e.preventDefault(), setMonsters(!monstersOn));
     if (e.key === 'x' || e.key === 'X') return void (e.preventDefault(), setMax(!maxOn));
+    if (e.key === ' ' || e.code === 'Space') {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'BUTTON' || tag === 'A') return; // let a focused control use the space bar
+      return void (e.preventDefault(), dropFlag());
+    }
     if (e.key === '0') return void (e.preventDefault(), zoomFit());
     const dir = KEYS[e.key] || KEYS[e.key.toLowerCase()];
     if (!dir) return;
@@ -1057,6 +1106,8 @@
     layout(); requestFrame();
   }
   if (dpad) {
+    const flagBtn = dpad.querySelector('[data-flag]');
+    if (flagBtn) flagBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); dropFlag(); });
     dpad.addEventListener('pointerdown', (e) => {
       const b = e.target.closest('button[data-dir]');
       if (!b) return;
