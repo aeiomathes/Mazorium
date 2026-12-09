@@ -8,7 +8,8 @@ const path = require('node:path');
 const MAX_MAZES = 20000; // distinct mazes remembered (stops a flood of made-up seeds filling the disk)
 const MAX_PER_MAZE = 1000; // results remembered per maze
 
-const mazeKey = ({ width, height, style, seed }) => `${width}x${height}:${style}:${seed}`;
+// Runs with monsters are a different game, so they are compared only with each other.
+const mazeKey = ({ width, height, style, seed, monsters }) => `${width}x${height}:${style}:${seed}${monsters ? ':m' : ''}`;
 
 const share = (count, n) => Math.round((count / n) * 100);
 
