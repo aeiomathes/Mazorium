@@ -31,9 +31,10 @@
         <button type="button" class="chip" id="fog" aria-pressed="false" title="Hide what you haven't seen yet (F)"><span class="ico" aria-hidden="true">☁️</span> <span class="lbl">Fog</span> <kbd>F</kbd></button>
         <button type="button" class="chip" id="droppings" aria-pressed="false" title="Leave a trail of mouse droppings (M)"><span class="ico" aria-hidden="true">🐭</span> <span class="lbl">Droppings</span> <kbd>M</kbd></button>
 
-        <button type="button" class="chip" id="monsters" aria-pressed="false" title="Monsters wander in the longer you take and make you forget walls (H)"><span class="ico" aria-hidden="true">👻</span> <span class="lbl">Monsters</span> <kbd>H</kbd></button>
-        <div class="menu-host">
-          <button type="button" class="chip" id="lineup-btn" aria-haspopup="true" aria-expanded="false" aria-controls="lineup-menu" title="Choose which monsters, and how many of each"><span class="ico" aria-hidden="true">▾</span><span class="sr-only">Choose monsters</span></button>
+        <!-- Monsters: a split button too. The main part switches them on; the arrow picks which. -->
+        <div class="split menu-host">
+          <button type="button" class="chip" id="monsters" aria-pressed="false" title="Monsters wander in the longer you take and make you forget walls (H)"><span class="ico" aria-hidden="true">👻</span> <span class="lbl">Monsters</span> <kbd>H</kbd></button>
+          <button type="button" class="chip arrow" id="lineup-btn" aria-haspopup="true" aria-expanded="false" aria-controls="lineup-menu" title="Choose which monsters, and how many of each"><span aria-hidden="true">▾</span><span class="sr">Choose monsters</span></button>
           <div class="menu lineup-menu" id="lineup-menu" hidden>
             <p class="menu-note">Which monsters, and how many of each (up to 5). Runs are compared only with the same lineup.</p>
             <div class="lineup-row" data-kind="cloud"><span class="lineup-ico" aria-hidden="true">☁️</span><span class="lineup-name">Black cloud<small>hides walls</small></span><button type="button" data-step="-1" aria-label="Fewer black clouds">&minus;</button><output>1</output><button type="button" data-step="1" aria-label="More black clouds">+</button></div>

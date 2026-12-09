@@ -122,7 +122,9 @@
       if (kind === 'chomper') {
         for (let i = flags.length - 1; i >= 0; i--) if (flags[i].x === x && flags[i].y === y) flags.splice(i, 1);
         droppings.delete(x + ',' + y); // and the breadcrumbs
-      } else if (kind === 'ghost') { // eats the faded trail, but leaves the droppings
+      } else if (kind === 'ghost') { // eats the thread and the faded trail, but leaves the droppings
+        const p = playerCell();
+        if (!(p.x === x && p.y === y) && trail.some((c) => c.x === x && c.y === y)) threadEaten.add(x + ',' + y);
         for (const [k, [a, b]] of [...walked]) if ((a.x === x && a.y === y) || (b.x === x && b.y === y)) walked.delete(k);
       }
     },
@@ -137,6 +139,7 @@
   const FLAG_LIMIT = 5;
   const FLAG_COLORS = ['#e8222b', '#1f5fe0', '#ffd21a', '#16a34a', '#ff7a00']; // red, blue, yellow, green, orange
   const flags = [];
+  const threadEaten = new Set(); // cells of the thread a ghost has eaten (the thread breaks there)
   const runningMs = () => G.elapsed(game, performance.now());
   const droppingsBox = document.getElementById('droppings');
   try { leaveDroppings = storage.getItem('mazorium.droppings') === '1'; } catch (e) { /* storage unavailable */ }
@@ -392,22 +395,18 @@
       ctx.beginPath(); ctx.ellipse(c.x + ex, c.y + r * 0.3, r * 0.12, r * 0.16, 0, 0, Math.PI * 2); ctx.fill(); // wide-open mouth
     },
     cloud(c, r, face, t, k) {
-      const bob = Math.sin(t / 300 + k) * r * 0.08;
+      const bob = Math.sin(t / 700 + k) * r * 0.06;
       const y = c.y + bob;
-      ctx.fillStyle = '#23232e';
+      ctx.fillStyle = 'rgba(40,40,56,0.28)'; // see-through: fog is only an outline
+      ctx.lineWidth = Math.max(1.6, cs * 0.07);
       ctx.beginPath();
-      for (const [dx, dy, rr] of [[-0.55, 0.15, 0.5], [-0.15, -0.3, 0.6], [0.35, -0.12, 0.55], [0.6, 0.2, 0.42], [0, 0.25, 0.55]]) {
-        ctx.moveTo(c.x + dx * r + rr * r, y + dy * r);
-        ctx.arc(c.x + dx * r, y + dy * r, rr * r, 0, Math.PI * 2);
-      }
+      ctx.moveTo(c.x - r * 0.95, y + r * 0.45);
+      ctx.arc(c.x - r * 0.62, y + r * 0.1, r * 0.4, Math.PI * 0.55, Math.PI * 1.35);
+      ctx.arc(c.x - r * 0.15, y - r * 0.3, r * 0.5, Math.PI * 1.1, Math.PI * 1.85);
+      ctx.arc(c.x + r * 0.45, y - r * 0.05, r * 0.42, Math.PI * 1.5, Math.PI * 0.15);
+      ctx.arc(c.x + r * 0.58, y + r * 0.2, r * 0.25, Math.PI * 1.9, Math.PI * 0.5);
+      ctx.closePath();
       ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
-      ctx.fillStyle = '#fff';
-      for (const dx of [-0.28, 0.28]) { ctx.beginPath(); ctx.arc(c.x + dx * r, y, r * 0.13, 0, Math.PI * 2); ctx.fill(); }
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, r * 0.1); ctx.lineCap = 'round'; // angry brows
-      ctx.beginPath();
-      ctx.moveTo(c.x - 0.45 * r, y - 0.28 * r); ctx.lineTo(c.x - 0.12 * r, y - 0.12 * r);
-      ctx.moveTo(c.x + 0.45 * r, y - 0.28 * r); ctx.lineTo(c.x + 0.12 * r, y - 0.12 * r);
-      ctx.stroke();
     },
     chomper(c, r, face, t, k) {
       const mouth = 0.12 + 0.38 * (0.5 + 0.5 * Math.sin(t / 110 + k));
@@ -692,15 +691,24 @@
   }
 
   function drawThread() {
-    const pts = trail.map(center);
-    if (anim) pts.push(center(pos));
-    else if (trail.length && (pts.at(-1).x !== center(pos).x || pts.at(-1).y !== center(pos).y)) pts.push(center(pos));
+    const cells = trail.slice();
+    const here = playerCell();
+    const last = cells[cells.length - 1];
+    const ptsOf = (c) => center(c);
+    const pts = cells.map(ptsOf);
+    const gone = cells.map((c) => threadEaten.has(c.x + ',' + c.y));
+    if (anim || (last && (last.x !== here.x || last.y !== here.y))) { pts.push(center(pos)); gone.push(false); }
     if (pts.length < 2) return;
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    // Draw only the stretches between cells that are still there.
     ctx.beginPath();
-    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    for (let i = 1; i < pts.length; i++) {
+      if (gone[i - 1] || gone[i]) continue;
+      if (i === 1 || gone[i - 2]) ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
     ctx.strokeStyle = skin.halo; // a halo lifts the thread off the map and the faded trace
     ctx.lineWidth = Math.max(2.5, cs * 0.17);
     ctx.stroke();
@@ -848,6 +856,7 @@
     G.move(game, 1, performance.now());
     startHud();
     visited.add(cell.x + ',' + cell.y);
+    threadEaten.delete(cell.x + ',' + cell.y); // laying the thread here again
     mon.unhide(cell.x, cell.y); // you are here, so you can see its walls again
     // Fast slides can skip rendered frames, so note what every cell passed through could see.
     for (const c of visible(grid, cell, VISION)) seenCells[(c.y - 1) * width + (c.x - 1)] = 1;
@@ -1007,6 +1016,7 @@
     walked.clear();
     droppings.clear();
     mon.reset();
+    threadEaten.clear();
     wizardReadyAt = 0;
     flags.length = 0;
     seenCells.fill(0);
@@ -1102,6 +1112,7 @@
     pos = { ...cell };
     cam = { ...cell };
     trail = [{ ...cell }];
+    threadEaten.clear();
     visited.add(cell.x + ',' + cell.y);
     mon.unhide(cell.x, cell.y);
     for (const c of visible(grid, cell, VISION)) seenCells[(c.y - 1) * width + (c.x - 1)] = 1;
