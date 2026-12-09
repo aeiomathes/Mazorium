@@ -18,7 +18,7 @@
   // Each arrival is the next kind. The cloud makes you forget walls, the chomper eats your flags and
   // droppings, the wizard teleports you if it touches you, the ghost eats your trail (not the
   // droppings). The ghost and the cloud are free roamers: they ignore walls and the grid, heading
-  // off in any direction and bending as they go. The ghost drifts for a while, easing in and out, and lingers longer than it drifts; the
+  // off in any direction and bending as they go. The ghost drifts for a while, easing in and out, and lingers about a third of the time; the
   // cloud (fog) never pauses: its speed just rises and falls slowly.
   const KINDS = ['cloud', 'chomper', 'wizard', 'ghost'];
   // The order monsters arrive in: one of each kind still to come, round and round.
@@ -72,7 +72,7 @@
         // the phase's target instead of switching, so it picks up and fades away gradually.
         if (!(m.phase > 0)) {
           m.going = !m.going;
-          m.phase = m.going ? 3 + Math.floor(h(54) * 5) : 6 + Math.floor(h(55) * 8); // drift 3-7 ticks, linger 6-13
+          m.phase = m.going ? 6 + Math.floor(h(54) * 8) : 3 + Math.floor(h(55) * 5); // drift 6-13 ticks, linger 3-7 (about a third of the time)
           if (m.going) { m.ang = h(52) * Math.PI * 2; m.curve = (h(53) - 0.5) * 0.4; } // a new heading, whichever way
         }
         m.phase--;
