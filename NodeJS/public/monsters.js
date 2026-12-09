@@ -49,35 +49,37 @@
       m.px = m.x; m.py = m.y; m.x = pick.x; m.y = pick.y; m.dir = pick.d;
     }
 
-    function hideAround() {
-      const before = hidden.size;
-      for (const m of monsters) {
-        for (let dy = -ERASE_RADIUS; dy <= ERASE_RADIUS; dy++) {
-          for (let dx = -ERASE_RADIUS; dx <= ERASE_RADIUS; dx++) {
-            const x = m.x + dx, y = m.y + dy;
-            if (x >= 1 && x <= width && y >= 1 && y <= height) hidden.add(key(x, y));
-          }
+    // A monster erases the walls around it each time it arrives somewhere. (Not continuously: a
+    // cell the player walks back into is restored and stays restored until a monster comes by again.)
+    function hideAround(m) {
+      for (let dy = -ERASE_RADIUS; dy <= ERASE_RADIUS; dy++) {
+        for (let dx = -ERASE_RADIUS; dx <= ERASE_RADIUS; dx++) {
+          const x = m.x + dx, y = m.y + dy;
+          if (x >= 1 && x <= width && y >= 1 && y <= height) hidden.add(key(x, y));
         }
       }
-      return hidden.size !== before;
     }
 
     // Advance to `elapsedMs` of running time. Returns { arrived, changed }.
     function update(elapsedMs, visited, player) {
       const tick = Math.floor(elapsedMs / MOVE_MS);
+      const before = hidden.size;
+      let changed = false;
       let arrived = 0;
       for (let t = lastTick + 1; t <= Math.min(tick, lastTick + 2000); t++) {
         const now = t * MOVE_MS;
-        for (const m of monsters) move(m, t, visited);
+        for (const m of monsters) { move(m, t, visited); hideAround(m); }
         while (spawned < MAX_MONSTERS && spawnAt(spawned) <= now) {
           const c = spawnCell(spawned, visited, player);
           monsters.push({ id: spawned + 1, x: c.x, y: c.y, px: c.x, py: c.y, dir: 'right' });
+          hideAround(monsters[monsters.length - 1]);
           spawned++; arrived++;
         }
         lastTick = t;
       }
       if (tick > lastTick) lastTick = tick;
-      return { arrived, changed: hideAround() };
+      changed = hidden.size !== before;
+      return { arrived, changed };
     }
 
     // Where each monster is at `elapsedMs`, between its last cell and the one it is moving to.

@@ -103,3 +103,15 @@ test('runs with monsters are scored separately', () => {
   assert.notEqual(mazeKey(base), mazeKey({ ...base, monsters: true }));
   assert.equal(mazeKey({ ...base, monsters: false }), mazeKey(base));
 });
+
+test('a restored cell stays restored until a monster comes by again', () => {
+  const { make, optimal, path } = setup(3);
+  const m = make();
+  const t0 = firstAt(optimal);
+  m.update(t0, path, { x: 1, y: 1 });
+  const p = m.list(t0 + MOVE_MS - 1)[0];
+  const cx = Math.round(p.x), cy = Math.round(p.y);
+  m.unhide(cx, cy);
+  m.update(t0 + 100, path, { x: 1, y: 1 }); // same tick: the monster has not moved
+  assert.equal(m.isHidden(cx, cy), false);
+});
