@@ -696,10 +696,23 @@
   }
 
   // --- the game layer: heads-up display, winning, restarting ------------------------
+  // "👻 next in 0:12" counts down to the next arrival; "👻 2 · next in 0:05" once some are loose.
+  function monsterHud() {
+    if (!monstersOn) return '';
+    const next = mon.nextArrivalMs();
+    let text = '';
+    if (next !== null) {
+      const s = Math.max(0, Math.ceil((next - runningMs()) / 1000));
+      text = `next in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+    const n = mon.count();
+    return '  ·  👻 ' + [n ? String(n) : '', text].filter(Boolean).join(' · ');
+  }
+
   function renderHud() {
     if (!hudEl) return;
     const t = G.formatTime(G.elapsed(game, performance.now()));
-    hudEl.textContent = `Time ${t}  ·  Steps ${game.steps}  ·  Hints ${game.hints}` + (monstersOn && mon.count() ? `  ·  👻 ${mon.count()}` : '');
+    hudEl.textContent = `Time ${t}  ·  Steps ${game.steps}  ·  Hints ${game.hints}` + monsterHud();
   }
 
   function startHud() {
