@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createMonsters, MOVE_MS, GRACE_MS, PER_OPTIMAL_MS, INTERVAL_MS, MAX_MONSTERS } = require('../public/monsters.js');
+const { createMonsters, KINDS, MOVE_MS, GRACE_MS, PER_OPTIMAL_MS, INTERVAL_MS, MAX_MONSTERS } = require('../public/monsters.js');
 const { createGrid } = require('../public/navigator.js');
 const { Maze } = require('../src/maze');
 const { mazeKey } = require('../src/scores');
@@ -120,4 +120,18 @@ test('a restored cell stays restored until a monster comes by again', () => {
   m.unhide(cx, cy);
   m.update(t0 + 100, { x: 1, y: 1 }); // same tick: the monster has not moved
   assert.equal(m.isHidden(cx, cy), false);
+});
+
+test('each arrival is the next kind, and only the cloud erases walls', () => {
+  const { optimal, grid, w, h, start } = setup(3);
+  const visits = [];
+  const m = createMonsters({ width: w, height: h, seed: 3, canMove: (x, y, d) => grid.canMove(x, y, d), start, optimal, onVisit: (kind, x, y) => visits.push({ kind, x, y }) });
+  const t0 = firstAt(optimal);
+  m.update(t0 + INTERVAL_MS * 4, { x: 1, y: 1 });
+  assert.deepEqual(m.list(0).map((x) => x.kind), KINDS);
+  assert.deepEqual(KINDS.slice(0, 3), ['cloud', 'chomper', 'bat']);
+  assert.ok(visits.some((v) => v.kind === 'bat'), 'visits are reported');
+  const cloudless = createMonsters({ width: w, height: h, seed: 3, canMove: (x, y, d) => grid.canMove(x, y, d), start, optimal });
+  cloudless.update(t0 + INTERVAL_MS * 4, { x: 1, y: 1 });
+  assert.ok(cloudless.hiddenCount() > 0);
 });

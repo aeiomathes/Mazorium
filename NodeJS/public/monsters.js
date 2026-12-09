@@ -14,6 +14,9 @@
   const MAX_MONSTERS = 4;
   const ERASE_RADIUS = 2; // cells, in every direction, around a monster
   const MIN_SPAWN_DISTANCE = 4; // don't appear right on top of the player
+  // Each arrival is the next kind. The cloud makes you forget walls, the chomper eats your trail,
+  // the bat eats your flags. (The ghost has no trick yet.)
+  const KINDS = ['cloud', 'chomper', 'bat', 'ghost'];
   const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
   function hash(a, b, c) {
@@ -22,7 +25,7 @@
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
-  function createMonsters({ width, height, seed, canMove, start, optimal }) {
+  function createMonsters({ width, height, seed, canMove, start, optimal, onVisit }) {
     const key = (x, y) => x + ',' + y;
     const spawnAt = (k) => GRACE_MS + optimal * PER_OPTIMAL_MS + k * INTERVAL_MS;
     let monsters, hidden, lastTick, spawned;
@@ -55,6 +58,7 @@
     // A monster erases the walls around it each time it arrives somewhere. (Not continuously: a
     // cell the player walks back into is restored and stays restored until a monster comes by again.)
     function hideAround(m) {
+      if (m.kind !== 'cloud') return;
       for (let dy = -ERASE_RADIUS; dy <= ERASE_RADIUS; dy++) {
         for (let dx = -ERASE_RADIUS; dx <= ERASE_RADIUS; dx++) {
           const x = m.x + dx, y = m.y + dy;
@@ -69,26 +73,29 @@
       const before = hidden.size;
       let changed = false;
       let arrived = 0;
+      const kinds = [];
       for (let t = lastTick + 1; t <= Math.min(tick, lastTick + 2000); t++) {
         const now = t * MOVE_MS;
-        for (const m of monsters) { move(m, t); hideAround(m); }
+        for (const m of monsters) { move(m, t); hideAround(m); if (onVisit) onVisit(m.kind, m.x, m.y); }
         while (spawned < MAX_MONSTERS && spawnAt(spawned) <= now) {
           const c = spawnCell(spawned, now, player);
-          monsters.push({ id: spawned + 1, x: c.x, y: c.y, px: c.x, py: c.y, dir: 'right' });
+          monsters.push({ id: spawned + 1, kind: KINDS[spawned % KINDS.length], x: c.x, y: c.y, px: c.x, py: c.y, dir: 'right' });
           hideAround(monsters[monsters.length - 1]);
+          if (onVisit) onVisit(monsters[monsters.length - 1].kind, c.x, c.y);
+          kinds.push(KINDS[spawned % KINDS.length]);
           spawned++; arrived++;
         }
         lastTick = t;
       }
       if (tick > lastTick) lastTick = tick;
       changed = hidden.size !== before;
-      return { arrived, changed };
+      return { arrived, changed, kinds };
     }
 
     // Where each monster is at `elapsedMs`, between its last cell and the one it is moving to.
     function list(elapsedMs) {
       const f = Math.max(0, Math.min(1, (elapsedMs - lastTick * MOVE_MS) / MOVE_MS));
-      return monsters.map((m) => ({ id: m.id, x: m.px + (m.x - m.px) * f, y: m.py + (m.y - m.py) * f, dir: m.dir }));
+      return monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.px + (m.x - m.px) * f, y: m.py + (m.y - m.py) * f, dir: m.dir }));
     }
 
     return {
@@ -101,5 +108,5 @@
     };
   }
 
-  return { createMonsters, MOVE_MS, GRACE_MS, PER_OPTIMAL_MS, INTERVAL_MS, MAX_MONSTERS };
+  return { createMonsters, KINDS, MOVE_MS, GRACE_MS, PER_OPTIMAL_MS, INTERVAL_MS, MAX_MONSTERS };
 });
