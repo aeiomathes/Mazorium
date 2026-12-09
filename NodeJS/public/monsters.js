@@ -14,7 +14,7 @@
   const MAX_MONSTERS = 4;
   const ERASE_RADIUS = 2; // cells, in every direction, around a monster
   const MIN_SPAWN_DISTANCE = 4; // don't appear right on top of the player
-  // Each arrival is the next kind. The cloud makes you forget walls, the chomper eats your flags,
+  // Each arrival is the next kind. The cloud makes you forget walls, the chomper eats your flags and droppings,
   // the wizard teleports you if it touches you, the ghost eats your trail (not the droppings).
   const KINDS = ['cloud', 'chomper', 'wizard', 'ghost'];
   const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
