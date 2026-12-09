@@ -222,3 +222,11 @@ body.max .daily-banner, body.max .daily-best { display: none; }
 .daily-best li.me { background: color-mix(in srgb, var(--ui-accent, #ffd98a) 28%, transparent); font-weight: bold; }
 .daily-best .dim { opacity: .75; }
 .daily-best p { margin: .3rem 0; text-align: center; }
+
+.lineup-menu { min-width: 19rem; }
+.lineup-row { display: grid; grid-template-columns: 1.6rem 1fr 2rem 1.4rem 2rem; align-items: center; gap: .4rem; }
+.lineup-name small { display: block; font-size: .72rem; opacity: .6; font-weight: normal; }
+.lineup-row button { padding: .25rem 0; font-size: 1.1rem; color: #f1e5c8; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.22); border-radius: 8px; cursor: pointer; }
+.lineup-row button:disabled { opacity: .35; cursor: default; }
+.lineup-row output { text-align: center; font-weight: bold; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

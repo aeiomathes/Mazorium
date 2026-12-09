@@ -5,11 +5,17 @@
   const box = document.querySelector('#daily-best .daily-best-body');
   if (!box) return;
   const G = window.MazeGame;
-  const monstersNow = () => { try { return localStorage.getItem('mazorium.monsters') === '1'; } catch (e) { return false; } };
+  const monstersNow = () => { // false, or the lineup like "1-1-1-1"
+    try {
+      if (localStorage.getItem('mazorium.monsters') !== '1') return false;
+      const l = localStorage.getItem('mazorium.lineup');
+      return l && /^[0-5](-[0-5]){3}$/.test(l) && l !== '0-0-0-0' ? l : '1-1-1-1';
+    } catch (e) { return false; }
+  };
 
   async function load(me) {
     const monsters = me ? me.monsters : monstersNow();
-    const q = new URLSearchParams({ monsters: monsters ? '1' : '0' });
+    const q = new URLSearchParams({ monsters: monsters || '0' });
     if (me) q.set('mine', String(me.timeMs));
     try {
       const out = await (await fetch('/api/daily/best?' + q)).json();

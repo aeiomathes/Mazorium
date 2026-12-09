@@ -4,6 +4,7 @@
 (function () {
   const pairs = [
     ['new-menu-btn', 'new-menu'],
+    ['lineup-btn', 'lineup-menu'],
     ['help-menu-btn', 'help-menu'],
   ].map(([b, m]) => ({ btn: document.getElementById(b), menu: document.getElementById(m) }))
     .filter((p) => p.btn && p.menu);

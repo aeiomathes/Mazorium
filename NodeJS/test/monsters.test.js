@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createMonsters, KINDS, MOVE_MS, GRACE_MS, PER_OPTIMAL_MS, INTERVAL_MS, MAX_MONSTERS } = require('../public/monsters.js');
+const { createMonsters, arrivalOrder, KINDS, MOVE_MS, GRACE_MS, PER_OPTIMAL_MS, INTERVAL_MS, MAX_MONSTERS } = require('../public/monsters.js');
 const { createGrid } = require('../public/navigator.js');
 const { Maze } = require('../src/maze');
 const { mazeKey } = require('../src/scores');
@@ -104,6 +104,14 @@ test('they erase every wall within two cells, and walking into a cell remembers 
   assert.equal(m.hiddenCount(), 0);
 });
 
+test('each monster lineup is its own group; one of each is the plain monsters group', () => {
+  const base = { width: 10, height: 10, style: 'dfs', seed: 4 };
+  assert.equal(mazeKey({ ...base, monsters: '1-1-1-1' }), mazeKey({ ...base, monsters: true }));
+  assert.notEqual(mazeKey({ ...base, monsters: '2-0-1-1' }), mazeKey({ ...base, monsters: true }));
+  assert.equal(mazeKey({ ...base, monsters: '0-0-0-0' }), mazeKey(base));
+  assert.equal(mazeKey({ ...base, monsters: 'junk' }), mazeKey(base));
+});
+
 test('runs with monsters are scored separately', () => {
   const base = { width: 10, height: 10, style: 'dfs', seed: 4 };
   assert.notEqual(mazeKey(base), mazeKey({ ...base, monsters: true }));
@@ -134,4 +142,60 @@ test('each arrival is the next kind, and only the cloud erases walls', () => {
   const cloudless = createMonsters({ width: w, height: h, seed: 3, canMove: (x, y, d) => grid.canMove(x, y, d), start, optimal });
   cloudless.update(t0 + INTERVAL_MS * 4, { x: 1, y: 1 });
   assert.ok(cloudless.hiddenCount() > 0);
+});
+
+test('a ghost drifts through walls; the others keep to the passages', () => {
+  const { grid, w, h, start, optimal } = setup(6);
+  const make = (lineup) => createMonsters({ width: w, height: h, seed: 6, canMove: (x, y, d) => grid.canMove(x, y, d), start, optimal, lineup });
+  const pauses = (lineup) => {
+    const m = make(lineup);
+    const t0 = firstAt(optimal);
+    m.update(t0, { x: 1, y: 1 });
+    let still = 0, prev = m.list(t0 + MOVE_MS - 1)[0];
+    for (let i = 1; i < 300; i++) {
+      const t = t0 + i * MOVE_MS;
+      m.update(t, { x: 1, y: 1 });
+      const cur = m.list(t + MOVE_MS - 1)[0];
+      if (Math.round(cur.x) === Math.round(prev.x) && Math.round(cur.y) === Math.round(prev.y)) still++;
+      prev = cur;
+    }
+    return still;
+  };
+  const crossings = (lineup) => {
+    const m = make(lineup);
+    const t0 = firstAt(optimal);
+    m.update(t0, { x: 1, y: 1 });
+    let prev = (({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }))(m.list(t0 + MOVE_MS - 1)[0]), through = 0;
+    for (let i = 1; i < 300; i++) {
+      const t = t0 + i * MOVE_MS;
+      m.update(t, { x: 1, y: 1 });
+      const raw = m.list(t + MOVE_MS - 1)[0];
+      const cur = { x: Math.round(raw.x), y: Math.round(raw.y) };
+      assert.ok(cur.x >= 1 && cur.x <= w && cur.y >= 1 && cur.y <= h, 'stays in the maze');
+      if (cur.x !== prev.x || cur.y !== prev.y) {
+        const dir = cur.x > prev.x ? 'right' : cur.x < prev.x ? 'left' : cur.y > prev.y ? 'down' : 'up';
+        if (!grid.canMove(prev.x, prev.y, dir)) through++;
+      }
+      prev = cur;
+    }
+    return through;
+  };
+  assert.ok(crossings([0, 0, 0, 1]) > 0, 'the ghost went through a wall');
+  assert.ok(pauses([0, 0, 0, 1]) > 20, 'the ghost keeps stopping');
+  assert.equal(pauses([1, 0, 0, 0]), 0, 'a cloud never stops');
+  assert.equal(crossings([1, 0, 0, 0]), 0, 'a cloud never does');
+});
+
+test('the lineup sets who comes, in what order, and how many', () => {
+  assert.deepEqual(arrivalOrder([1, 1, 1, 1]), KINDS);
+  assert.deepEqual(arrivalOrder([2, 0, 0, 1]), ['cloud', 'ghost', 'cloud']);
+  assert.equal(arrivalOrder([5, 5, 5, 5]).length, 20);
+  assert.equal(arrivalOrder([9, 0, 0, 0]).length, 5, 'capped at five of a kind');
+  const { optimal, grid, w, h, start } = setup(3);
+  const m = createMonsters({ width: w, height: h, seed: 3, canMove: (x, y, d) => grid.canMove(x, y, d), start, optimal, lineup: [0, 2, 0, 0] });
+  m.update(firstAt(optimal) + INTERVAL_MS * 10, { x: 1, y: 1 });
+  assert.deepEqual(m.list(0).map((x) => x.kind), ['chomper', 'chomper']);
+  m.setLineup([0, 0, 1, 0]);
+  assert.equal(m.count(), 0);
+  assert.equal(m.total(), 1);
 });
