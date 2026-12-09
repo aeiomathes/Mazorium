@@ -6,6 +6,7 @@ const { renderAscii } = require('./src/render');
 const { STYLES, isStyle } = require('./src/generators');
 const { createScoreStore, mazeKey } = require('./src/scores');
 const { createLookStore } = require('./src/looks');
+const { dailyFor, utcDate } = require('./src/daily');
 
 const MAX_UI_SIZE = 100; // the original form capped the UI at 40x40; zoom makes bigger mazes usable
 
@@ -71,12 +72,31 @@ function createApp({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'dat
   app.get('/', (req, res) => {
     const style = STYLES[Math.floor(Math.random() * STYLES.length)].id;
     const seed = 1 + Math.floor(Math.random() * 2147483646);
-    res.render('index', { demoSrc: `/maze?width=10&height=10&style=${style}&seed=${seed}&demo=1` });
+    const today = dailyFor(utcDate());
+    res.render('index', {
+      daily: { ...today, label: STYLES.find((s) => s.id === today.style).label }, demoSrc: `/maze?width=10&height=10&style=${style}&seed=${seed}&demo=1` });
   });
 
   // Rendered maze page (replaces the MVC Maze/AMaze action)
+  // Maze of the day: the same maze for everyone on a given UTC date.
+  const dailyQuery = (d) => `width=${d.width}&height=${d.height}&style=${d.style}&seed=${d.seed}&daily=${d.date}`;
+  app.get('/daily', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.redirect(302, '/maze?' + dailyQuery(dailyFor(utcDate())));
+  });
+  app.get('/api/daily', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(dailyFor(utcDate()));
+  });
+
   app.get('/maze', (req, res) => {
     const maze = buildMaze(req.query, MAX_UI_SIZE);
+    // The banner shows only when the address really is a day's maze (not a doctored one).
+    let daily = null;
+    if (typeof req.query.daily === 'string') {
+      const d = dailyFor(req.query.daily);
+      if (d.width === maze.width && d.height === maze.height && d.style === maze.style && d.seed === maze.seed) daily = { date: d.date, today: d.date === utcDate() };
+    }
     const dfs = maze.findPathDFS();
     const bfs = maze.findPathBFS();
     // Compact data for the in-page renderer. Escape '<' so it can never close the script tag.
@@ -94,6 +114,7 @@ function createApp({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'dat
       mazeJson,
       styles: STYLES,
       demo: req.query.demo === '1',
+      daily,
       styleLabel: STYLES.find((s) => s.id === maze.style).label,
       lines: renderAscii(maze),
       dfsSteps: dfs ? dfs.length : null,

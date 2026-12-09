@@ -171,3 +171,31 @@ test('the look menu offers contributed looks', async () => {
   const html = await (await fetch(base + '/maze?width=8&height=8&seed=3')).text();
   assert.ok(html.includes('/looks-core.js'));
 });
+
+test('maze of the day: /daily redirects to today\'s maze, which shows the banner', async () => {
+  const { dailyFor, utcDate } = require('../src/daily');
+  const d = dailyFor(utcDate());
+  const res = await fetch(base + '/daily', { redirect: 'manual' });
+  assert.equal(res.status, 302);
+  const loc = res.headers.get('location');
+  assert.ok(loc.includes(`seed=${d.seed}`) && loc.includes(`daily=${d.date}`) && loc.includes(`style=${d.style}`));
+  const page = await (await fetch(base + loc)).text();
+  assert.match(page, /Maze of the day/);
+  assert.ok(!page.includes('(an earlier day)'));
+  const api = await (await fetch(base + '/api/daily')).json();
+  assert.equal(api.seed, d.seed);
+});
+
+test('maze of the day: an old day is labelled, and a doctored address gets no banner', async () => {
+  const { dailyFor } = require('../src/daily');
+  const old = dailyFor('2026-01-02');
+  const q = (o) => `/maze?width=${o.width}&height=${o.height}&style=${o.style}&seed=${o.seed}&daily=2026-01-02`;
+  assert.match(await (await fetch(base + q(old))).text(), /\(an earlier day\)/);
+  const fake = await (await fetch(base + q({ ...old, seed: old.seed + 1 }))).text();
+  assert.ok(!fake.includes('daily-banner'));
+});
+
+test('the landing page and the New maze menu link to the maze of the day', async () => {
+  assert.match(await (await fetch(base + '/')).text(), /href="\/daily"/);
+  assert.match(await (await fetch(base + '/maze?width=8&height=8&seed=3')).text(), /href="\/daily"/);
+});

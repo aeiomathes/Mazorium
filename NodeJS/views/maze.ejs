@@ -10,6 +10,7 @@
           <button type="submit" class="chip primary" id="new-maze" title="Make a new random maze with these settings"><span class="ico" aria-hidden="true">🧩</span> New maze</button>
           <button type="button" class="chip primary arrow" id="new-menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="new-menu" title="Maze settings"><span aria-hidden="true">▾</span><span class="sr">Maze settings</span></button>
           <div class="menu settings" id="new-menu" role="group" aria-label="Maze settings" hidden>
+            <a class="menu-link" href="/daily">📅 Maze of the day</a>
             <label>Width <input type="number" name="width" min="1" max="100" value="<%= maze.width %>" /></label>
             <label>Height <input type="number" name="height" min="1" max="100" value="<%= maze.height %>" /></label>
             <label>Style
@@ -49,7 +50,8 @@
         </div>
       </form>
 
-<% if (demo) { %>      <div id="demo-caption" class="demo-caption" aria-hidden="true"></div>
+<% if (daily) { %>      <p class="daily-banner">📅 <strong>Maze of the day</strong> &middot; <%= daily.date %><%= daily.today ? '' : ' (an earlier day)' %> &middot; <span class="dim">everyone gets this maze, so try for a good time</span></p>
+<% } %><% if (demo) { %>      <div id="demo-caption" class="demo-caption" aria-hidden="true"></div>
 <% } %>      <p id="hud" class="hud" aria-live="off"></p>
       <div class="sheet">
         <canvas id="maze-canvas" aria-label="Maze. Use the arrow keys to move."></canvas>
