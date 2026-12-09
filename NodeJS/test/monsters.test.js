@@ -200,3 +200,23 @@ test('the lineup sets who comes, in what order, and how many', () => {
   assert.equal(m.count(), 0);
   assert.equal(m.total(), 1);
 });
+
+test('a ghost speeds up and slows down gradually rather than lurching', () => {
+  const { grid, w, h, start, optimal } = setup(8, 30, 30);
+  const m = createMonsters({ width: w, height: h, seed: 8, canMove: (x, y, d) => grid.canMove(x, y, d), start, optimal, lineup: [0, 0, 0, 1] });
+  const t0 = firstAt(optimal);
+  m.update(t0, { x: 1, y: 1 });
+  let prev = m.list(t0 + MOVE_MS - 1)[0], lastStep = 0, jumps = 0, moved = 0;
+  for (let i = 1; i < 400; i++) {
+    const t = t0 + i * MOVE_MS;
+    m.update(t, { x: 1, y: 1 });
+    const cur = m.list(t + MOVE_MS - 1)[0];
+    const step = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+    const atEdge = cur.x <= 1.01 || cur.x >= w - 0.01 || cur.y <= 1.01 || cur.y >= h - 0.01; // bouncing off the edge shortens a step
+    if (i > 2 && !atEdge && Math.abs(step - lastStep) > 0.3) jumps++;
+    if (step > 0.1) moved++;
+    lastStep = step; prev = cur;
+  }
+  assert.equal(jumps, 0, 'no sudden changes of speed');
+  assert.ok(moved > 40 && moved < 300, 'it does drift, and does linger');
+});

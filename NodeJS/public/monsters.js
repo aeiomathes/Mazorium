@@ -18,7 +18,7 @@
   // Each arrival is the next kind. The cloud makes you forget walls, the chomper eats your flags and
   // droppings, the wizard teleports you if it touches you, the ghost eats your trail (not the
   // droppings). The ghost and the cloud are free roamers: they ignore walls and the grid, heading
-  // off in any direction and bending as they go. The ghost moves in spurts with long pauses; the
+  // off in any direction and bending as they go. The ghost drifts for a while, easing in and out, and lingers longer than it drifts; the
   // cloud (fog) never pauses: its speed just rises and falls slowly.
   const KINDS = ['cloud', 'chomper', 'wizard', 'ghost'];
   // The order monsters arrive in: one of each kind still to come, round and round.
@@ -29,7 +29,7 @@
     return out;
   }
   const CLOUD_SPEED = [0.04, 0.45]; // cells per tick, slowest and fastest: fog drifts, its speed wandering gradually
-  const GHOST_SPEED = 1.1; // cells per tick, while it is moving
+  const GHOST_SPEED = 0.6; // cells per tick at full drift
   const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
   function hash(a, b, c) {
@@ -68,14 +68,17 @@
       if (m.ang === undefined) { m.ang = h(51) * Math.PI * 2; m.curve = 0; }
       let speed = GHOST_SPEED;
       if (m.kind === 'ghost') {
-        if (m.rest > 0) { m.rest--; return; }
-        if (!(m.run > 0)) { // a new spurt: any heading at all
-          m.ang = h(52) * Math.PI * 2;
-          m.curve = (h(53) - 0.5) * 0.5;
-          m.run = 1 + Math.floor(h(54) * 3);
+        // Phases of drifting and of hanging about, the hanging lasting longer. Speed eases toward
+        // the phase's target instead of switching, so it picks up and fades away gradually.
+        if (!(m.phase > 0)) {
+          m.going = !m.going;
+          m.phase = m.going ? 3 + Math.floor(h(54) * 5) : 6 + Math.floor(h(55) * 8); // drift 3-7 ticks, linger 6-13
+          if (m.going) { m.ang = h(52) * Math.PI * 2; m.curve = (h(53) - 0.5) * 0.4; } // a new heading, whichever way
         }
-        m.run--;
-        if (!(m.run > 0)) m.rest = 3 + Math.floor(h(55) * 6); // pause 3-8 ticks, so it mostly hangs still
+        m.phase--;
+        if (m.speed === undefined) m.speed = 0;
+        m.speed += ((m.going ? GHOST_SPEED : 0) - m.speed) * 0.35;
+        speed = m.speed;
       } else {
         m.curve = Math.max(-0.35, Math.min(0.35, m.curve + (h(56) - 0.5) * 0.3));
         // Never a pause, just a gradual slowing and quickening (it may nearly stop for a moment).
