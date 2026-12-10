@@ -836,7 +836,7 @@
   }
   function setLineup(l) {
     lineup = l;
-    mon.setLineup(l);
+    if (!won) mon.setLineup(l); // on a finished maze leave it as it was; it applies on the next run
     try { storage.setItem('mazorium.lineup', l.join('-')); } catch (e) { /* ignore */ }
     renderLineup();
     renderHud();
@@ -947,6 +947,7 @@
   function win() {
     tuck(false);
     won = true;
+    renderLineup(); // the run is over, so the next one can be set up
     G.finish(game, performance.now());
     stopHud();
     setZoom(1); // pull back so the whole maze is on show behind the celebration
@@ -1031,7 +1032,7 @@
     visited.add(pos.x + ',' + pos.y);
     walked.clear();
     droppings.clear();
-    mon.reset();
+    mon.setLineup(lineup); // also clears the monsters and what they erased
     threadEaten.clear();
     wizardReadyAt = 0;
     flags.length = 0;
